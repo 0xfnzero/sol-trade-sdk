@@ -540,6 +540,22 @@ pub(crate) fn decode_global_fee_recipient(data: &[u8]) -> Result<Pubkey, anyhow:
     ))
 }
 
+/// Cold bootstrap: obtain the recipient and block0 rate from one Global snapshot.
+/// Refresh the returned slot before each later quote; this is not an execution-slot guarantee.
+pub async fn fetch_global_trade_fee_context(
+    rpc: &SolanaRpcClient,
+) -> Result<(Pubkey, crate::common::global::PumpBlock0Fee), anyhow::Error> {
+    let response = rpc.get_account_with_commitment(&global_constants::GLOBAL_ACCOUNT, rpc.commitment()).await?;
+    let account = response.value.ok_or_else(|| anyhow!("PumpFun Global account not found"))?;
+    if account.owner != accounts::PUMPFUN {
+        return Err(anyhow!("PumpFun Global account has unexpected owner {}", account.owner));
+    }
+    let fee = crate::common::global::PumpBlock0Fee::from_global_account_data(
+        &account.data, response.context.slot,
+    ).ok_or_else(|| anyhow!("Invalid PumpFun Global block0 fee layout"))?;
+    Ok((decode_global_fee_recipient(&account.data)?, fee))
+}
+
 #[inline]
 pub async fn fetch_global_fee_recipient(rpc: &SolanaRpcClient) -> Result<Pubkey, anyhow::Error> {
     let account = rpc.get_account(&global_constants::GLOBAL_ACCOUNT).await?;

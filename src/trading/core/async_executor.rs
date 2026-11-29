@@ -323,7 +323,10 @@ fn ensure_dedicated_worker_count_locked(
     DEDICATED_WORKER_COUNT.store(target_workers, Ordering::Release);
 }
 
-fn ensure_swqos_pool(queue: Arc<ArrayQueue<SwqosJob>>, max_sender_concurrency: usize) -> Result<()> {
+fn ensure_swqos_pool(
+    queue: Arc<ArrayQueue<SwqosJob>>,
+    max_sender_concurrency: usize,
+) -> Result<()> {
     let runtime = SWQOS_RUNTIME.get_or_try_init(|| {
         tokio::runtime::Builder::new_multi_thread()
             .thread_name("sol-trade-swqos")
@@ -652,7 +655,9 @@ fn select_swqos_task_configs(
             if configured_minimum.is_some_and(|minimum| {
                 let tip_lamports = if with_tip {
                     crate::trading::common::transaction_builder::sol_f64_to_lamports(config.2.tip)
-                } else { 0 };
+                } else {
+                    0
+                };
                 tip_lamports < minimum
             }) {
                 continue;
@@ -919,47 +924,87 @@ mod tests {
     #[async_trait::async_trait]
     impl crate::swqos::SwqosClientTrait for LifecycleTransport {
         async fn send_transaction(
-            &self, _: TradeType, _: &solana_sdk::transaction::VersionedTransaction, _: bool,
+            &self,
+            _: TradeType,
+            _: &solana_sdk::transaction::VersionedTransaction,
+            _: bool,
         ) -> Result<()> {
             assert!(!self.panic_send, "mock transport panic");
             self.sends.fetch_add(1, Ordering::SeqCst);
             Ok(())
         }
         async fn send_transactions(
-            &self, _: TradeType, _: &Vec<solana_sdk::transaction::VersionedTransaction>, _: bool,
+            &self,
+            _: TradeType,
+            _: &Vec<solana_sdk::transaction::VersionedTransaction>,
+            _: bool,
         ) -> Result<()> {
             unreachable!()
         }
         fn get_tip_account(&self) -> Result<String> {
-            if self.fail_tip { return Err(anyhow!("mock tip lookup failed")); }
-            Ok(if self.invalid_tip { "invalid tip".to_owned() } else { Pubkey::default().to_string() })
+            if self.fail_tip {
+                return Err(anyhow!("mock tip lookup failed"));
+            }
+            Ok(if self.invalid_tip {
+                "invalid tip".to_owned()
+            } else {
+                Pubkey::default().to_string()
+            })
         }
-        fn get_swqos_type(&self) -> SwqosType { SwqosType::Default }
+        fn get_swqos_type(&self) -> SwqosType {
+            SwqosType::Default
+        }
     }
 
     async fn submit_lifecycle_batch(
-        clients: &[Arc<SwqosClient>], dedicated: bool,
+        clients: &[Arc<SwqosClient>],
+        dedicated: bool,
     ) -> Result<(bool, Vec<Signature>, Option<anyhow::Error>, Vec<SwqosSubmitTiming>)> {
         let strategy = GasFeeStrategy::new();
         strategy.set_default_rpc_fee_strategy(200_000, 200_000, 0, 0);
-        tokio::time::timeout(Duration::from_secs(2), execute_parallel(
-            clients, Arc::new(Keypair::new()), vec![], vec![], Some(Hash::new_unique()),
-            None, None, "offline-lifecycle", true, false, true, false, strategy, dedicated,
-            SenderConcurrencyConfig {
-                sender_thread_cores: None, effective_core_ids: Arc::new(vec![]), max_sender_concurrency: 1,
-            }, false,
-        )).await.expect("sender pool must remain responsive")
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            execute_parallel(
+                clients,
+                Arc::new(Keypair::new()),
+                vec![],
+                vec![],
+                Some(Hash::new_unique()),
+                None,
+                None,
+                "offline-lifecycle",
+                true,
+                false,
+                true,
+                false,
+                strategy,
+                dedicated,
+                SenderConcurrencyConfig {
+                    sender_thread_cores: None,
+                    effective_core_ids: Arc::new(vec![]),
+                    max_sender_concurrency: 1,
+                },
+                false,
+            ),
+        )
+        .await
+        .expect("sender pool must remain responsive")
     }
 
     #[test]
     fn default_pool_survives_replacement_caller_runtimes() {
         let sends = Arc::new(AtomicUsize::new(0));
         let client: Arc<SwqosClient> = Arc::new(LifecycleTransport {
-            sends: sends.clone(), fail_tip: false, invalid_tip: false, panic_send: false,
+            sends: sends.clone(),
+            fail_tip: false,
+            invalid_tip: false,
+            panic_send: false,
         });
         for _ in 0..3 {
-            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-            let result = runtime.block_on(submit_lifecycle_batch(&[client.clone()], false)).unwrap();
+            let runtime =
+                tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+            let result =
+                runtime.block_on(submit_lifecycle_batch(&[client.clone()], false)).unwrap();
             assert!(result.0);
             assert_eq!(result.1.len(), 1);
         }
@@ -969,19 +1014,46 @@ mod tests {
     #[tokio::test]
     async fn default_rpc_empty_tip_preserves_local_nonce_validation() {
         let client = crate::swqos::SwqosConfig::get_swqos_client(
-            "http://127.0.0.1:1".into(), Default::default(),
-            crate::swqos::SwqosConfig::Default("http://127.0.0.1:1".into()), false,
-        ).await.unwrap();
+            "http://127.0.0.1:1".into(),
+            Default::default(),
+            crate::swqos::SwqosConfig::Default("http://127.0.0.1:1".into()),
+            false,
+        )
+        .await
+        .unwrap();
         let strategy = GasFeeStrategy::new();
         strategy.set_default_rpc_fee_strategy(200_000, 200_000, 0, 0);
-        let result = tokio::time::timeout(Duration::from_secs(2), execute_parallel(
-            &[client], Arc::new(Keypair::new()), vec![], vec![], Some(Hash::new_unique()),
-            Some(DurableNonceInfo { nonce_account: None, current_nonce: Some(Hash::new_unique()) }),
-            None, "offline-validation", true, false, true, false, strategy, false,
-            SenderConcurrencyConfig {
-                sender_thread_cores: None, effective_core_ids: Arc::new(vec![]), max_sender_concurrency: 1,
-            }, false,
-        )).await.unwrap().unwrap();
+        let result = tokio::time::timeout(
+            Duration::from_secs(2),
+            execute_parallel(
+                &[client],
+                Arc::new(Keypair::new()),
+                vec![],
+                vec![],
+                Some(Hash::new_unique()),
+                Some(DurableNonceInfo {
+                    nonce_account: None,
+                    current_nonce: Some(Hash::new_unique()),
+                }),
+                None,
+                "offline-validation",
+                true,
+                false,
+                true,
+                false,
+                strategy,
+                false,
+                SenderConcurrencyConfig {
+                    sender_thread_cores: None,
+                    effective_core_ids: Arc::new(vec![]),
+                    max_sender_concurrency: 1,
+                },
+                false,
+            ),
+        )
+        .await
+        .unwrap()
+        .unwrap();
         assert!(!result.0);
         assert_eq!(result.1.len(), 1);
         assert!(result.2.unwrap().to_string().contains("nonce_account is None"));
@@ -992,12 +1064,18 @@ mod tests {
         for dedicated in [false, true] {
             let sends = Arc::new(AtomicUsize::new(0));
             let good: Arc<SwqosClient> = Arc::new(LifecycleTransport {
-                sends: sends.clone(), fail_tip: false, invalid_tip: false, panic_send: false,
+                sends: sends.clone(),
+                fail_tip: false,
+                invalid_tip: false,
+                panic_send: false,
             });
             assert!(submit_lifecycle_batch(&[good.clone()], dedicated).await.unwrap().0);
             for invalid_tip in [false, true] {
                 let bad: Arc<SwqosClient> = Arc::new(LifecycleTransport {
-                    sends: sends.clone(), fail_tip: !invalid_tip, invalid_tip, panic_send: false,
+                    sends: sends.clone(),
+                    fail_tip: !invalid_tip,
+                    invalid_tip,
+                    panic_send: false,
                 });
                 assert!(submit_lifecycle_batch(&[good.clone(), bad], dedicated).await.is_err());
                 assert_eq!(sends.load(Ordering::SeqCst), if invalid_tip { 2 } else { 1 });
@@ -1011,13 +1089,19 @@ mod tests {
     async fn transport_panic_does_not_remove_pool_worker() {
         let sends = Arc::new(AtomicUsize::new(0));
         let panicking: Arc<SwqosClient> = Arc::new(LifecycleTransport {
-            sends: sends.clone(), fail_tip: false, invalid_tip: false, panic_send: true,
+            sends: sends.clone(),
+            fail_tip: false,
+            invalid_tip: false,
+            panic_send: true,
         });
         let result = submit_lifecycle_batch(&[panicking], false).await.unwrap();
         assert!(!result.0);
         assert!(result.2.unwrap().to_string().contains("panicked"));
         let good: Arc<SwqosClient> = Arc::new(LifecycleTransport {
-            sends: sends.clone(), fail_tip: false, invalid_tip: false, panic_send: false,
+            sends: sends.clone(),
+            fail_tip: false,
+            invalid_tip: false,
+            panic_send: false,
         });
         assert!(submit_lifecycle_batch(&[good], false).await.unwrap().0);
         assert_eq!(sends.load(Ordering::SeqCst), 1);
@@ -1044,11 +1128,15 @@ mod tests {
         use crate::swqos::common::TradeError;
         for code in [0, 500, 6004] {
             let transport = anyhow::Error::new(TradeError {
-                code, message: "submission failed".into(), instruction: None,
+                code,
+                message: "submission failed".into(),
+                instruction: None,
             });
             assert!(!is_landed_error(&transport));
             let confirmed = anyhow::Error::new(TradeError {
-                code, message: "instruction failed".into(), instruction: Some(0),
+                code,
+                message: "instruction failed".into(),
+                instruction: Some(0),
             });
             assert!(is_landed_error(&confirmed));
         }
@@ -1064,7 +1152,8 @@ mod tests {
             (SwqosType::Helius, GasFeeStrategyType::HighTipLowCuPrice, value(180_000, 0.005)),
         ];
 
-        let selected = select_swqos_task_configs(&swqos_types, &configs, true, false, |_| 0.0, |_| None);
+        let selected =
+            select_swqos_task_configs(&swqos_types, &configs, true, false, |_| 0.0, |_| None);
 
         assert_eq!(selected.len(), 4);
         assert_eq!(
@@ -1093,7 +1182,8 @@ mod tests {
             (SwqosType::Jito, GasFeeStrategyType::HighTipLowCuPrice, value(180_000, 0.005)),
         ];
 
-        let selected = select_swqos_task_configs(&swqos_types, &configs, true, true, |_| 0.001, |_| None);
+        let selected =
+            select_swqos_task_configs(&swqos_types, &configs, true, true, |_| 0.001, |_| None);
 
         assert_eq!(selected.len(), 1);
         assert_eq!(selected[0].gas_fee_config.1, GasFeeStrategyType::HighTipLowCuPrice);
@@ -1101,19 +1191,36 @@ mod tests {
 
     #[test]
     fn official_partner_minimum_filters_below_floor_and_accepts_exact_floor() {
-        use crate::constants::swqos::{SWQOS_MIN_TIP_TEMPORAL, SWQOS_MIN_TIP_LUNARLANDER};
-        for (provider, floor, expected_lamports) in [
-            (SwqosType::Temporal, SWQOS_MIN_TIP_TEMPORAL, 1_000_000),
-            (SwqosType::LunarLander, SWQOS_MIN_TIP_LUNARLANDER, 1_000_000),
-        ] {
-            assert_eq!(crate::trading::common::transaction_builder::sol_f64_to_lamports(floor), expected_lamports);
+        use crate::constants::swqos::SWQOS_MIN_TIP_TEMPORAL;
+        for (provider, floor, expected_lamports) in
+            [(SwqosType::Temporal, SWQOS_MIN_TIP_TEMPORAL, 1_000_000)]
+        {
+            assert_eq!(
+                crate::trading::common::transaction_builder::sol_f64_to_lamports(floor),
+                expected_lamports
+            );
             for tip in [0.0, 0.0001, floor - 0.000000001, floor, floor + 0.000000001] {
                 let configs = [(provider, GasFeeStrategyType::Normal, value(0, tip))];
-                let selected = select_swqos_task_configs(&[provider], &configs, true, true, |_| floor, |_| None);
+                let selected = select_swqos_task_configs(
+                    &[provider],
+                    &configs,
+                    true,
+                    true,
+                    |_| floor,
+                    |_| None,
+                );
                 assert_eq!(selected.len(), usize::from(tip >= floor), "{provider:?} tip={tip}");
             }
             let configs = [(provider, GasFeeStrategyType::Normal, value(0, floor))];
-            assert!(select_swqos_task_configs(&[provider], &configs, false, true, |_| floor, |_| None).is_empty());
+            assert!(select_swqos_task_configs(
+                &[provider],
+                &configs,
+                false,
+                true,
+                |_| floor,
+                |_| None
+            )
+            .is_empty());
         }
     }
 
@@ -1122,9 +1229,8 @@ mod tests {
         let types = [SwqosType::Helius, SwqosType::Helius];
         let configs = [(SwqosType::Helius, GasFeeStrategyType::Normal, value(0, 0.000005))];
         for minima in [[0.0002, 0.000005], [0.000005, 0.0002]] {
-            let selected = select_swqos_task_configs(
-                &types, &configs, true, true, |i| minima[i], |_| None,
-            );
+            let selected =
+                select_swqos_task_configs(&types, &configs, true, true, |i| minima[i], |_| None);
             assert_eq!(selected.len(), 1);
             assert_eq!(minima[selected[0].swqos_index], 0.000005);
         }
@@ -1139,14 +1245,19 @@ mod tests {
             (SwqosType::Jito, GasFeeStrategyType::HighTipLowCuPrice, value(180_000, 0.1)),
             (SwqosType::Default, GasFeeStrategyType::Normal, value(180_000, 0.0)),
         ];
-        let selected = select_swqos_task_configs(&types, &configs, true, false,
+        let selected = select_swqos_task_configs(
+            &types,
+            &configs,
+            true,
+            false,
             |_| panic!("built-in minimum must not be consulted"),
-            |i| if i == 0 { Some(100_000_000) } else { None });
+            |i| if i == 0 { Some(100_000_000) } else { None },
+        );
         assert_eq!(selected.iter().map(|t| t.swqos_index).collect::<Vec<_>>(), vec![0, 1, 1, 2]);
         assert_eq!(selected[0].gas_fee_config.1, GasFeeStrategyType::HighTipLowCuPrice);
         // Explicit zero preserves participation even for a zero-tip lane.
-        let selected = select_swqos_task_configs(&types, &configs, true, false,
-            |_| 0.0, |_| Some(0));
+        let selected =
+            select_swqos_task_configs(&types, &configs, true, false, |_| 0.0, |_| Some(0));
         assert_eq!(selected.len(), 5);
     }
 
@@ -1158,7 +1269,8 @@ mod tests {
             (SwqosType::Default, GasFeeStrategyType::Normal, value(700_000, 0.0)),
         ];
 
-        let selected = select_swqos_task_configs(&swqos_types, &configs, false, false, |_| 0.0, |_| None);
+        let selected =
+            select_swqos_task_configs(&swqos_types, &configs, false, false, |_| 0.0, |_| None);
 
         assert_eq!(selected.len(), 1);
         assert_eq!(selected[0].gas_fee_config.0, SwqosType::Default);
@@ -1235,7 +1347,10 @@ mod tests {
             assert!(tokio::time::timeout(Duration::from_millis(10), &mut waiting).await.is_err());
             collector.submit(task_result(true, true));
             let result = tokio::time::timeout(Duration::from_millis(100), waiting)
-                .await.unwrap().unwrap().unwrap();
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap();
             assert!(result.0);
             assert_eq!(result.1.len(), 2);
         }
@@ -1245,9 +1360,13 @@ mod tests {
     async fn durable_nonce_failure_short_circuits_fast_submit() {
         let collector = ResultCollector::new(2, true);
         collector.submit(task_result(false, true));
-        let result = tokio::time::timeout(Duration::from_millis(100),
-            collector.wait_for_first_submitted(Duration::from_secs(1)))
-            .await.unwrap().unwrap();
+        let result = tokio::time::timeout(
+            Duration::from_millis(100),
+            collector.wait_for_first_submitted(Duration::from_secs(1)),
+        )
+        .await
+        .unwrap()
+        .unwrap();
         assert!(!result.0);
         assert!(result.2.is_some());
     }

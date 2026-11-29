@@ -2310,6 +2310,7 @@ mod tests {
 
     fn dummy_pumpfun_params() -> DexParamEnum {
         DexParamEnum::PumpFun(PumpFunParams {
+            block0_fee: None,
             bonding_curve: Arc::new(Default::default()),
             associated_bonding_curve: Pubkey::default(),
             observed_trade_creator: None,

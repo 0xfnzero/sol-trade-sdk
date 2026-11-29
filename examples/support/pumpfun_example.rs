@@ -133,7 +133,8 @@ Simulation: cargo run --example pumpfun_simulate -- --version v1|v2|v3
   --mint MINT --amount RAW --keypair PATH [--sell] [--pool CPMM_POOL]
   No pool: direct curve trade; with pool: stock multi-hop (V2/V3 only).
   --curve-min-out RAW is required for stock routes and V3 direct trades.
-  V1/V2 native direct trades derive the minimum from --slippage-bps.
+  V1/V2 native direct trades derive the minimum from --slippage-bps and cached block0 tax.
+  Explicit V3/route output quotes must include applicable block0 tax.
   --report NEW_PATH saves logs, CU and result; never overwrites.
   Requires SOLANA_RPC_URL, a funded wallet, and input tokens for a sell.
   Keypair is used for account derivation only; no signing or broadcasting.
@@ -223,7 +224,13 @@ after construction. Default stock-route accounts are synthetic."
         let rpc =
             SolanaRpcClient::new(std::env::var("SOLANA_RPC_URL").context("Set SOLANA_RPC_URL")?);
         // Cold bootstrap only. A production subscriber supplies these snapshots.
-        let curve = PumpFunParams::from_mint_by_rpc(&rpc, &mint).await?;
+        let mut curve = PumpFunParams::from_mint_by_rpc(&rpc, &mint).await?;
+        // Cold simulation setup only. Production callers update slot/rate from subscriptions.
+        if let Some(fee) = curve.block0_fee.as_mut() {
+            fee.current_slot = rpc.get_slot().await?;
+            eprintln!("Pump block0: rate={} bps, quote slot={}, created slot={}",
+                fee.block0_tax_bps, fee.current_slot, curve.bonding_curve.created_at_slot);
+        }
         let pool = if direct {
             None
         } else {
@@ -250,6 +257,7 @@ after construction. Default stock-route accounts are synthetic."
         let stock = Pubkey::new_unique();
         let creator = Pubkey::new_unique();
         let curve = PumpFunParams {
+            block0_fee: None,
             bonding_curve: Arc::new(BondingCurveAccount {
                 account: get_bonding_curve_pda(&mint).context("curve PDA")?,
                 quote_mint: stock,

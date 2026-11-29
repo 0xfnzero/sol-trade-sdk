@@ -29,7 +29,7 @@ use crate::{
     },
     utils::calc::{
         common::{calculate_with_slippage_buy, calculate_with_slippage_sell},
-        pumpfun::{get_buy_token_amount_from_sol_amount, get_sell_sol_amount_from_token_amount},
+        pumpfun::{get_buy_token_amount_from_sol_amount_with_block0_fee, get_sell_sol_amount_from_token_amount_with_block0_fee},
     },
 };
 use anyhow::{anyhow, Result};
@@ -207,19 +207,21 @@ fn build_versioned(
             let slippage = params.slippage_basis_points.unwrap_or(DEFAULT_SLIPPAGE);
             let c = &curve.bonding_curve;
             let estimated = if buy {
-                get_buy_token_amount_from_sol_amount(
+                get_buy_token_amount_from_sol_amount_with_block0_fee(
                     c.virtual_token_reserves as u128,
                     c.virtual_sol_reserves as u128,
                     c.real_token_reserves as u128,
                     curve.effective_creator_for_trade(),
                     amount,
+                    curve.block0_fee_bps(&params.payer.pubkey()),
                 )
             } else {
-                get_sell_sol_amount_from_token_amount(
+                get_sell_sol_amount_from_token_amount_with_block0_fee(
                     c.virtual_token_reserves as u128,
                     c.virtual_sol_reserves as u128,
                     curve.effective_creator_for_trade(),
                     amount,
+                    curve.block0_fee_bps(&params.payer.pubkey()),
                 )
             };
             anyhow::ensure!(!buy || params.fixed_output_amount.is_some() || estimated < c.real_token_reserves,
@@ -412,12 +414,13 @@ fn build_buy_legacy(params: &SwapParams) -> Result<Vec<Instruction>> {
     let buy_data = if let Some(token_amount) = params.fixed_output_amount {
         encode_pumpfun_buy_ix_data(token_amount, lamports_in, ix_version)
     } else {
-        let buy_token_amount = get_buy_token_amount_from_sol_amount(
+        let buy_token_amount = get_buy_token_amount_from_sol_amount_with_block0_fee(
             bonding_curve.virtual_token_reserves as u128,
             bonding_curve.virtual_sol_reserves as u128,
             bonding_curve.real_token_reserves as u128,
             creator,
             lamports_in,
+            protocol_params.block0_fee_bps(&params.payer.pubkey()),
         );
         if params.use_exact_sol_amount.unwrap_or(true) {
             let min_tokens_out = calculate_with_slippage_sell(buy_token_amount, slippage_bp);
@@ -516,11 +519,12 @@ fn build_sell_legacy(params: &SwapParams) -> Result<Vec<Instruction>> {
         fixed
     } else {
         let creator = protocol_params.effective_creator_for_trade();
-        let sol_amount = get_sell_sol_amount_from_token_amount(
+        let sol_amount = get_sell_sol_amount_from_token_amount_with_block0_fee(
             bonding_curve.virtual_token_reserves as u128,
             bonding_curve.virtual_sol_reserves as u128,
             creator,
             token_amount,
+            protocol_params.block0_fee_bps(&params.payer.pubkey()),
         );
         calculate_with_slippage_sell(sol_amount, slippage_bp)
     };
@@ -757,12 +761,13 @@ fn build_buy_unified_with_minimum(
     } else if let Some(token_amount) = params.fixed_output_amount {
         (encode_pumpfun_buy_ix_data(token_amount, lamports_in, PumpFunIxVersion::V2), lamports_in)
     } else {
-        let buy_token_amount = get_buy_token_amount_from_sol_amount(
+        let buy_token_amount = get_buy_token_amount_from_sol_amount_with_block0_fee(
             bonding_curve.virtual_token_reserves as u128,
             bonding_curve.virtual_sol_reserves as u128,
             bonding_curve.real_token_reserves as u128,
             creator,
             lamports_in,
+            protocol_params.block0_fee_bps(&params.payer.pubkey()),
         );
         if params.use_exact_sol_amount.unwrap_or(true) {
             let min_tokens_out = calculate_with_slippage_sell(buy_token_amount, slippage_bp);
@@ -890,11 +895,12 @@ fn build_sell_unified_with_quote_program(
         fixed
     } else {
         let creator = protocol_params.effective_creator_for_trade();
-        let sol_amount = get_sell_sol_amount_from_token_amount(
+        let sol_amount = get_sell_sol_amount_from_token_amount_with_block0_fee(
             bonding_curve.virtual_token_reserves as u128,
             bonding_curve.virtual_sol_reserves as u128,
             creator,
             token_amount,
+            protocol_params.block0_fee_bps(&params.payer.pubkey()),
         );
         calculate_with_slippage_sell(sol_amount, slippage_bp)
     };
@@ -1094,6 +1100,7 @@ mod tests {
             ..Default::default()
         };
         let params = PumpFunParams {
+            block0_fee: None,
             bonding_curve: Arc::new(bc),
             associated_bonding_curve: Pubkey::default(),
             observed_trade_creator: Some(creator),
@@ -1141,6 +1148,39 @@ mod tests {
             transaction_version: crate::common::TradeTransactionVersion::V0,
             grpc_recv_us: None,
             use_exact_sol_amount: Some(true),
+        }
+    }
+
+    #[test]
+    fn block0_fee_updates_native_buy_sell_limits_for_all_versions() {
+        use crate::common::{global::PumpBlock0Fee, PumpFunVersion};
+        for version in [PumpFunVersion::Legacy, PumpFunVersion::V2, PumpFunVersion::V3] {
+            for buy in [true, false] {
+                let mut params = swap_params_for_buy(pump_mint(), crate::constants::TOKEN_PROGRAM_2022);
+                params.create_output_mint_ata = false;
+                if !buy {
+                    std::mem::swap(&mut params.input_mint, &mut params.output_mint);
+                    params.trade_type = crate::swqos::TradeType::Sell;
+                }
+                let DexParamEnum::PumpFun(mut curve) = params.protocol_params.clone() else { unreachable!() };
+                let state = Arc::make_mut(&mut curve.bonding_curve);
+                state.created_at_slot = 100;
+                state.tax_exempt_creator = Pubkey::new_unique();
+                let mut limits = Vec::new();
+                for rate in [0, 1000] {
+                    curve.block0_fee = Some(PumpBlock0Fee { block0_tax_bps: rate, current_slot: 100 });
+                    params.protocol_params = DexParamEnum::PumpFun(curve.clone());
+                    let ixs = build_versioned(&params, &curve, version, buy).unwrap();
+                    let ix = ixs.iter().find(|ix| ix.program_id == accounts::PUMPFUN).unwrap();
+                    limits.push(u64::from_le_bytes(ix.data[16..24].try_into().unwrap()));
+                }
+                assert!(limits[1] < limits[0], "tax must lower output minimum for {version:?}, buy={buy}");
+                Arc::make_mut(&mut curve.bonding_curve).tax_exempt_creator = params.payer.pubkey();
+                params.protocol_params = DexParamEnum::PumpFun(curve.clone());
+                let ixs = build_versioned(&params, &curve, version, buy).unwrap();
+                let ix = ixs.iter().find(|ix| ix.program_id == accounts::PUMPFUN).unwrap();
+                assert_eq!(u64::from_le_bytes(ix.data[16..24].try_into().unwrap()), limits[0]);
+            }
         }
     }
 

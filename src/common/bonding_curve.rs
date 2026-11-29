@@ -38,6 +38,14 @@ use crate::instruction::utils::pumpfun::{get_bonding_curve_pda, get_creator_vaul
 /// Represents the global configuration account for token pricing and fees
 #[derive(Debug, Clone, Serialize, Deserialize, Default, BorshDeserialize)]
 pub struct BondingCurveAccount {
+    /// Immutable creation slot; zero for pre-block0 curves.
+    #[borsh(skip)]
+    #[serde(default)]
+    pub created_at_slot: u64,
+    /// Creation-time exempt wallet, not the mutable creator or holder rewards PDA.
+    #[borsh(skip)]
+    #[serde(default)]
+    pub tax_exempt_creator: Pubkey,
     #[borsh(skip)]
     #[serde(default)]
     pub creator_fee_bps: u64,
@@ -120,6 +128,14 @@ impl BondingCurveAccount {
             data.get(142..150).map(|v| u64::from_le_bytes(v.try_into().unwrap())).unwrap_or(0);
         curve.post_complete_quote_in =
             data.get(150..158).map(|v| u64::from_le_bytes(v.try_into().unwrap())).unwrap_or(0);
+        // Offsets below exclude the eight-byte account discriminator.
+        if data.len() > 158 && data.len() < 198 {
+            return None;
+        }
+        curve.created_at_slot =
+            data.get(158..166).map(|v| u64::from_le_bytes(v.try_into().unwrap())).unwrap_or(0);
+        curve.tax_exempt_creator =
+            data.get(166..198).map(|v| Pubkey::new_from_array(v.try_into().unwrap())).unwrap_or_default();
         Some(curve)
     }
 

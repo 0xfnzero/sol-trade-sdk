@@ -346,3 +346,41 @@ buyback recipient. This observation does not revalidate the other historical fai
 显式 quote route 支持选择执行方式；调用者仍需准备最新状态、账户和官方最终滑点限制。
 See the [official multi-hop example](../examples/SIMULATION.md#official-pump-multi-hop)
 for current-account curve/pool buys and sells, including unsigned RPC simulation.
+
+## Pump.fun block0 fee
+
+The [official block0 upgrade](https://github.com/pump-fun/pump-public-docs/blob/main/docs/BLOCK0_TAX.md)
+went live November 27, 2026. The announced rate is currently zero; do not hardcode that assumption.
+
+- Read the full Pump Global account's `block0_tax_bps` at bytes `1096..1104`.
+  Validate its address and owner before passing cached data to `PumpBlock0Fee::from_global_account_data`.
+- `BondingCurveAccount::decode_body` takes data **without** the 8-byte discriminator and
+  retains `created_at_slot` and `tax_exempt_creator`. Legacy curves default to zero/default
+  and are exempt. Event-derived curves must be enriched with these fields from current
+  account state or creation data; do not substitute the mutable creator or holder rewards PDA.
+- Attach `PumpBlock0Fee { block0_tax_bps, current_slot }` with
+  `PumpFunParams::with_block0_fee`. Refresh both the rate and intended execution slot
+  through your subscriptions. A missing context preserves legacy zero-block0 behavior;
+  it does **not** prove exemption.
+- `from_mint_by_rpc` loads the rate together with the existing Global recipient read,
+  retaining the response slot for cold bootstrap. This slot is a snapshot, not a guarantee
+  of when your transaction will execute. Requote when state or slot changes.
+- Automatic V1/V2 and native-SOL V3 quotes add the tax only when
+  `created_at_slot != 0 && current_slot <= created_at_slot && payer != tax_exempt_creator`.
+  Creator fees stay unchanged. Low-level quote helpers ending in `_with_block0_fee`
+  accept the **applicable** tax; the original helper signatures still assume zero tax.
+- Explicit minimum-output / exact-output budgets, V3 explicit parameters and route quotes
+  remain caller supplied and must include tax. No extra accounts or instruction arguments
+  are added. PumpSwap direct swaps are unaffected.
+- Official `multi_hop_swap` crossing a taxed curve requires that curve to be the protocol-fee
+  leg; otherwise the program rejects with `MultiHopBlock0TaxLegRequired` (6113).
+  This SDK does not infer that leg from incomplete snapshots. Use a direct curve trade
+  or requote/retry in the next slot. Do not blindly resubmit in the creation slot.
+- On-chain `block0_fee` is already included in event `fee`; never add it a second time.
+  This Rust trade-SDK change does not update parser event schemas.
+- Older curves can grow from 166 to 206 bytes on their next trade; leave SOL for the
+  additional rent (official estimate about 0.00028 SOL).
+
+Rust struct literal users must add `block0_fee: None` to `PumpFunParams`, and provide the
+two new curve fields (or use `..Default::default()`). Existing constructors initialize
+the context; supply current state before trading if block0 tax applies.

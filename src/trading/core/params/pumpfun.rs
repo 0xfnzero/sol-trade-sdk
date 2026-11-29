@@ -35,6 +35,9 @@ pub struct PumpFunV3Params {
 /// PumpFunVersioned/PumpFunV3 parameters override that default.
 #[derive(Clone)]
 pub struct PumpFunParams {
+    /// Caller-maintained Global rate and intended execution slot. Refresh for each quote.
+    /// None retains the legacy zero-block0-fee quote behavior.
+    pub block0_fee: Option<crate::common::global::PumpBlock0Fee>,
     pub bonding_curve: Arc<BondingCurveAccount>,
     pub associated_bonding_curve: Pubkey,
     /// 最新一笔可观测 trade 的 **`tradeEvent.creator`（日志）**。当 `Some` 且非 default 时，
@@ -65,6 +68,17 @@ pub struct PumpFunParams {
 }
 
 impl PumpFunParams {
+    /// Supply cached Global data and the intended execution slot; no RPC during construction.
+    pub fn with_block0_fee(mut self, fee: crate::common::global::PumpBlock0Fee) -> Self {
+        self.block0_fee = Some(fee);
+        self
+    }
+
+    #[inline]
+    pub fn block0_fee_bps(&self, user: &Pubkey) -> u64 {
+        self.block0_fee.map_or(0, |fee| fee.effective_bps(&self.bonding_curve, user))
+    }
+
     #[inline]
     fn quote_mint_for_layout(quote_mint: Pubkey) -> Pubkey {
         if quote_mint == Pubkey::default()
@@ -96,6 +110,7 @@ impl PumpFunParams {
     ) -> Self {
         Self {
             bonding_curve: Arc::new(BondingCurveAccount { ..Default::default() }),
+            block0_fee: None,
             associated_bonding_curve: Pubkey::default(),
             observed_trade_creator: None,
             creator_vault: creator_vault,
@@ -187,6 +202,7 @@ impl PumpFunParams {
             .unwrap_or_default();
         Self {
             bonding_curve: Arc::new(bonding_curve_account),
+            block0_fee: None,
             associated_bonding_curve: associated_bonding_curve,
             observed_trade_creator: (creator != Pubkey::default()).then_some(creator),
             creator_vault: creator_vault_resolved,
@@ -250,6 +266,7 @@ impl PumpFunParams {
             .unwrap_or_default();
         Self {
             bonding_curve: Arc::new(bonding_curve),
+            block0_fee: None,
             associated_bonding_curve: associated_bonding_curve,
             observed_trade_creator: (creator != Pubkey::default()).then_some(creator),
             creator_vault: creator_vault_resolved,
@@ -310,12 +327,12 @@ impl PumpFunParams {
             crate::instruction::utils::pumpfun::fetch_fee_sharing_creator_vault_if_active(
                 rpc, mint
             ),
-            crate::instruction::utils::pumpfun::fetch_global_fee_recipient(rpc),
+            crate::instruction::utils::pumpfun::fetch_global_trade_fee_context(rpc),
         );
         let account = account?;
         let mint_account = mint_account?;
         let fee_sharing_creator_vault_if_active = fee_sharing_creator_vault_if_active?;
-        let fee_recipient = fee_recipient?;
+        let (fee_recipient, block0_fee) = fee_recipient?;
         let bonding_curve = BondingCurveAccount {
             discriminator: 0,
             account: account.1,
@@ -338,6 +355,8 @@ impl PumpFunParams {
             initial_virtual_quote_reserves: account.0.initial_virtual_quote_reserves,
             post_complete_base_out: account.0.post_complete_base_out,
             post_complete_quote_in: account.0.post_complete_quote_in,
+            created_at_slot: account.0.created_at_slot,
+            tax_exempt_creator: account.0.tax_exempt_creator,
         };
         let associated_bonding_curve = get_associated_token_address_with_program_id(
             &bonding_curve.account,
@@ -358,6 +377,7 @@ impl PumpFunParams {
         let quote_mint = bonding_curve.quote_mint;
         Ok(Self {
             bonding_curve: Arc::new(bonding_curve),
+            block0_fee: Some(block0_fee),
             associated_bonding_curve: associated_bonding_curve,
             observed_trade_creator: None,
             creator_vault,

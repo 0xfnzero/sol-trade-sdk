@@ -43,6 +43,8 @@
 
 协议费收款地址轮换（2026 年 11 月 21 日公告）：当前源码已采用 Pump.fun 与 Pump AMM 共用的 8 个新普通协议费地址。构建交易时，事件、缓存或普通模式覆盖参数中的已知旧地址会在本地替换；Mayhem 和 buyback 地址不变。旧地址将于 11 月 25 日截止使用，不增加 RPC 请求。
 
+Pump.fun block0 费用：已支持缓存 Global 税率、创建 slot 和免税创建者判断，并接入 V1/V2/V3 自动报价。公告当前税率为 0，请持续更新链上状态；显式报价需自行含税。见[配置及多跳限制](docs/TRADING_PARAMETERS.md#pumpfun-block0-fee)。
+
 ## 目录
 
 - [相关 SDK](#related-sdks)
@@ -112,7 +114,7 @@ cargo run --features parser-adapter --example stock_conversion_replay
 5. **Raydium CPMM 交易**: 支持 Raydium 恒定乘积池的交易操作
 6. **Raydium AMM V4 交易**: 支持 Raydium AMM V4 (Automated Market Maker) 的交易操作
 7. **Meteora DAMM V2 交易**: 支持 Meteora DAMM V2 (Dynamic AMM) 的交易操作
-8. **多种 MEV 保护**: 支持 Jito、Nextblock、ZeroSlot、Temporal、Bloxroute、FlashBlock、BlockRazor、Astralane、Glaive、SpeedLanding、LunarLander 等服务
+8. **多种 MEV 保护**: 支持 Jito、ZeroSlot、Temporal、Bloxroute、FlashBlock、BlockRazor、Astralane、Glaive、SpeedLanding 等服务
 9. **并发交易**: 所有已配置的 SWQoS 通道和默认 RPC 通道都会发出提交；首个成功只影响返回，较慢通道会继续提交
 10. **统一交易接口**: 使用统一的交易协议枚举进行交易操作
 11. **中间件系统**: 支持自定义指令中间件，可在交易执行前对指令进行修改、添加或移除
@@ -208,10 +210,6 @@ let swqos_configs: Vec<SwqosConfig> = vec![
     // Astralane：第4个参数为 AstralaneTransport — Binary（默认）、Plain（/iris）或 Quic
     SwqosConfig::Astralane("your_astralane_api_key".to_string(), SwqosRegion::Frankfurt, None, None, None), // Binary /irisb
     SwqosConfig::SpeedLanding("your api_token".to_string(), SwqosRegion::Frankfurt, None),
-    // Lunar Lander：第4个参数 None 为 QUIC（默认）；Some(SwqosTransport::Http) 为 binary HTTP
-    SwqosConfig::LunarLander("your_hellomoon_api_key".to_string(), SwqosRegion::Frankfurt, None, None, None),
-    SwqosConfig::LunarLander(
-        "your_hellomoon_api_key".to_string(),
         SwqosRegion::Frankfurt,
         None,
         Some(SwqosTransport::Http),
@@ -685,7 +683,6 @@ PumpSwap 报价必须使用 `effective_quote_reserves = pool_quote_token_account
 - **Astralane**: 区块链网络加速（Binary/Plain HTTP 与 QUIC）
 - **Glaive**: 持久 QUIC 与 binary HTTP 交易投递（最低 tip：0.0001 SOL）
 - **SpeedLanding**: 高速交易执行，支持 API 密钥认证
-- **LunarLander**: HelloMoon 交易着陆服务（最低小费：0.001 SOL）
 
 <a id="documentation"></a>
 

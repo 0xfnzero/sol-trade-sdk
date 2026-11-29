@@ -26,17 +26,6 @@ pub const HELIUS_TIP_ACCOUNTS: &[Pubkey] = &[
     pubkey!("4TQLFNWK8AovT1gFvda5jfw2oJeRMKEmw7aH6MGBJ3or"),
 ];
 
-pub const NEXTBLOCK_TIP_ACCOUNTS: &[Pubkey] = &[
-    pubkey!("NextbLoCkVtMGcV47JzewQdvBpLqT9TxQFozQkN98pE"),
-    pubkey!("NexTbLoCkWykbLuB1NkjXgFWkX9oAtcoagQegygXXA2"),
-    pubkey!("NeXTBLoCKs9F1y5PJS9CKrFNNLU1keHW71rfh7KgA1X"),
-    pubkey!("NexTBLockJYZ7QD7p2byrUa6df8ndV2WSd8GkbWqfbb"),
-    pubkey!("neXtBLock1LeC67jYd1QdAa32kbVeubsfPNTJC1V5At"),
-    pubkey!("nEXTBLockYgngeRmRrjDV31mGSekVPqZoMGhQEZtPVG"),
-    pubkey!("NEXTbLoCkB51HpLBLojQfpyVAMorm3zzKg7w9NFdqid"),
-    pubkey!("nextBLoCkPMgmG8ZgJtABeScP35qLa2AMCNKntAP7Xc"),
-];
-
 pub const ZEROSLOT_TIP_ACCOUNTS: &[Pubkey] = &[
     pubkey!("Eb2KpSC8uMt9GmzyAEm5Eb1AAAgTjRaXWFjKyFXHZxF3"),
     pubkey!("FCjUJZ1qozm1e8romw216qyfQMaaWKxWsuySnumVCCNe"),
@@ -171,33 +160,6 @@ pub const SPEEDLANDING_TIP_ACCOUNTS: &[Pubkey] = &[
     pubkey!("speede8xCcUq2Tiv1efXeTuE3k9TDNq8TnGKaKSc6J4"),
 ];
 
-pub const SOLAMI_TIP_ACCOUNTS: &[Pubkey] = &[
-    pubkey!("15qWd4huAkoxvhDsHMfpUn27TW1YBYMMJJ2jkAkbeam"),
-    pubkey!("9XuGciSwr5wb7dLTQm91JhuBTvj3GG8WjuRDc3obeam"),
-    pubkey!("kiQioJNyFG7pU36ELLsRKXkeT48kFbk3b6rSgrWbeam"),
-    pubkey!("kjmVhW1UzJrW2sU5bY5NtZ79jpvjSStsj37Pzmabeam"),
-    pubkey!("kREnjPWFpt4AHeY5pijPmyXaCrMnbatUQJo7d3Xbeam"),
-    pubkey!("praRZG6N6MdbsT4EFpKgZJWReZGXQhAMFcH68oCbeam"),
-    pubkey!("SqoKQKU5uwBxovq3R7yEBxFwptc4z7vwoghU3M9beam"),
-    pubkey!("sV72TY66T1RfmDSeHPPbwX6wwJ3bBv5hd4ehJ8tbeam"),
-    pubkey!("swf8MyEeLo7gtRUo27UuJj6naCASUrypU7dbteSbeam"),
-    pubkey!("uiuaQsxA47JybQAVN4FTfYuoEDkMiXV1r591Aewbeam"),
-];
-
-// LunarLander (HelloMoon) tip accounts
-pub const LUNARLANDER_TIP_ACCOUNTS: &[Pubkey] = &[
-    pubkey!("moon17L6BgxXRX5uHKudAmqVF96xia9h8ygcmG2sL3F"),
-    pubkey!("moon26Sek222Md7ZydcAGxoKG832DK36CkLrS3PQY4c"),
-    pubkey!("moon7fwyajcVstMoBnVy7UBcTx87SBtNoGGAaH2Cb8V"),
-    pubkey!("moonBtH9HvLHjLqi9ivyrMVKgFUsSfrz9BwQ9khhn1u"),
-    pubkey!("moonCJg8476LNFLptX1qrK8PdRsA1HD1R6XWyu9MB93"),
-    pubkey!("moonF2sz7qwAtdETnrgxNbjonnhGGjd6r4W4UC9284s"),
-    pubkey!("moonKfftMiGSak3cezvhEqvkPSzwrmQxQHXuspC96yj"),
-    pubkey!("moonQBUKBpkifLcTd78bfxxt4PYLwmJ5admLW6cBBs8"),
-    pubkey!("moonXwpKwoVkMegt5Bc776cSW793X1irL5hHV1vJ3JA"),
-    pubkey!("moonZ6u9E2fgk6eWd82621eLPHt9zuJuYECXAYjMY1C"),
-];
-
 /// Glaive tip accounts from <https://glaive.trade/docs#tip-accounts>.
 pub const GLAIVE_TIP_ACCOUNTS: &[Pubkey] = &[
     pubkey!("GLaiv4GMRYQmthatDS98uQT4HoucgxWT8NeJz6oSwxeU"),
@@ -228,20 +190,6 @@ pub const SWQOS_ENDPOINTS_JITO: [&str; 10] = [
     "https://london.mainnet.block-engine.jito.wtf",
     "https://slc.mainnet.block-engine.jito.wtf", // LosAngeles: no LA PoP; nearest US-West is SLC
     "https://mainnet.block-engine.jito.wtf",
-];
-
-/// NextBlock regional HTTP hosts (see provider docs). `SwqosRegion` order; no dedicated LA PoP → SLC as US-West fallback.
-pub const SWQOS_ENDPOINTS_NEXTBLOCK: [&str; 10] = [
-    "http://ny.nextblock.io",
-    "http://fra.nextblock.io",
-    "http://ams.nextblock.io",
-    "http://dublin.nextblock.io",
-    "http://slc.nextblock.io",
-    "http://tokyo.nextblock.io",
-    "http://sgp.nextblock.io",
-    "http://london.nextblock.io",
-    "http://slc.nextblock.io",
-    "http://fra.nextblock.io", // Default: 非地理区域；服务商无「全局」主机名时用 EU 枢纽作未选区回退
 ];
 
 pub const SWQOS_ENDPOINTS_ZERO_SLOT: [&str; 10] = [
@@ -449,43 +397,15 @@ pub const SWQOS_ENDPOINTS_SPEEDLANDING: [&str; 10] = [
     "fra.speedlanding.trade:17778",
     "ams.speedlanding.trade:17778",
     "lon.speedlanding.trade:17778", // Dublin fallback: London
-    "ny.speedlanding.trade:17778", // SLC fallback: New York
+    "ny.speedlanding.trade:17778",  // SLC fallback: New York
     "tyo.speedlanding.trade:17778",
     "sgp.speedlanding.trade:17778",
     "lon.speedlanding.trade:17778",
-    "ny.speedlanding.trade:17778", // LosAngeles fallback: New York
+    "ny.speedlanding.trade:17778",  // LosAngeles fallback: New York
     "fra.speedlanding.trade:17778", // Default
 ];
 
-/// Lunar Lander HTTP endpoints. Binary tx via POST /send-bin with x-api-key header.
 /// `SwqosRegion` order; regions without a dedicated published PoP use the nearest available host.
-pub const SWQOS_ENDPOINTS_LUNARLANDER: [&str; 10] = [
-    "http://nyc-1.prod.lunar-lander.hellomoon.io",
-    "http://fra-1.prod.lunar-lander.hellomoon.io",
-    "http://ams-1.prod.lunar-lander.hellomoon.io",
-    "http://ams-1.prod.lunar-lander.hellomoon.io", // Dublin -> Amsterdam
-    "http://ash-2.prod.lunar-lander.hellomoon.io", // SLC -> Ashburn
-    "http://tyo-1.prod.lunar-lander.hellomoon.io",
-    "http://tyo-1.prod.lunar-lander.hellomoon.io", // Singapore -> Tokyo
-    "http://fra-1.prod.lunar-lander.hellomoon.io", // London -> Frankfurt
-    "http://nyc-1.prod.lunar-lander.hellomoon.io", // LosAngeles -> NYC
-    "http://nyc-1.prod.lunar-lander.hellomoon.io", // Default -> NYC
-];
-
-/// Lunar Lander QUIC endpoints (direct, port 16888). Auth via client cert CN = API key.
-/// ALPN: b"lunar-lander-tpu". Fire-and-forget unidirectional streams.
-pub const SWQOS_ENDPOINTS_LUNARLANDER_QUIC: [&str; 10] = [
-    "nyc-1.prod.lunar-lander.hellomoon.io:16888",
-    "fra-1.prod.lunar-lander.hellomoon.io:16888",
-    "ams-1.prod.lunar-lander.hellomoon.io:16888",
-    "ams-1.prod.lunar-lander.hellomoon.io:16888", // Dublin -> Amsterdam
-    "ash-2.prod.lunar-lander.hellomoon.io:16888", // SLC -> Ashburn
-    "tyo-1.prod.lunar-lander.hellomoon.io:16888",
-    "tyo-1.prod.lunar-lander.hellomoon.io:16888", // Singapore -> Tokyo
-    "fra-1.prod.lunar-lander.hellomoon.io:16888", // London -> Frankfurt
-    "nyc-1.prod.lunar-lander.hellomoon.io:16888", // LosAngeles -> NYC
-    "nyc-1.prod.lunar-lander.hellomoon.io:16888", // Default -> NYC
-];
 
 /// Glaive binary HTTP origins. The client appends `/binary?api-key=...`.
 /// Glaive currently publishes Amsterdam, Frankfurt, London, and New York PoPs.
@@ -530,22 +450,8 @@ pub const SWQOS_ENDPOINTS_HELIUS: [&str; 10] = [
     "https://sender.helius-rpc.com/fast", // Default: 非地理区域；全局 Sender
 ];
 
-pub const SWQOS_ENDPOINTS_SOLAMI: [&str; 10] = [
-    "beam.solami.dev:11000",
-    "beam.solami.dev:11000",
-    "beam.solami.dev:11000",
-    "beam.solami.dev:11000",
-    "beam.solami.dev:11000",
-    "beam.solami.dev:11000",
-    "beam.solami.dev:11000",
-    "beam.solami.dev:11000",
-    "beam.solami.dev:11000",
-    "beam.solami.dev:11000",
-];
-
 pub const SWQOS_MIN_TIP_DEFAULT: f64 = 0.00001; // 其它SWQOS默认最低小费
 pub const SWQOS_MIN_TIP_JITO: f64 = 0.00001;
-pub const SWQOS_MIN_TIP_NEXTBLOCK: f64 = 0.001;
 pub const SWQOS_MIN_TIP_ZERO_SLOT: f64 = 0.0001;
 /// Nozomi default minimum: https://use.temporal.xyz/nozomi/tipping-and-faq
 pub const SWQOS_MIN_TIP_TEMPORAL: f64 = 0.001;
@@ -560,8 +466,6 @@ pub const SWQOS_MIN_TIP_SOYAS: f64 = 0.001; // Soyas requires minimum 0.001 SOL 
 pub const SWQOS_MIN_TIP_SPEEDLANDING: f64 = 0.001; // Speedlanding requires minimum 0.001 SOL tip
 /// Helius Sender: 0.0002 SOL when not swqos_only; use SWQOS_MIN_TIP_HELIUS_SWQOS_ONLY when swqos_only=true.
 pub const SWQOS_MIN_TIP_HELIUS: f64 = 0.0002;
-pub const SWQOS_MIN_TIP_SOLAMI: f64 = 0.0001;
-pub const SWQOS_MIN_TIP_LUNARLANDER: f64 = 0.001; // LunarLander 最低小费 0.001 SOL
 /// Glaive requires at least 100,000 lamports (0.0001 SOL).
 pub const SWQOS_MIN_TIP_GLAIVE: f64 = 0.0001;
 /// Helius Sender with swqos_only: minimum 0.000005 SOL (much lower tip allowed).
@@ -572,7 +476,6 @@ mod tests {
 
     const SWQOS_REGION_ENDPOINT_TABLES: &[&[&str]] = &[
         &SWQOS_ENDPOINTS_JITO,
-        &SWQOS_ENDPOINTS_NEXTBLOCK,
         &SWQOS_ENDPOINTS_ZERO_SLOT,
         &SWQOS_ENDPOINTS_TEMPORAL,
         &SWQOS_ENDPOINTS_BLOX,
@@ -589,11 +492,8 @@ mod tests {
         &SWQOS_ENDPOINTS_SOYAS,
         &SWQOS_ENDPOINTS_SPEEDLANDING,
         &SWQOS_ENDPOINTS_HELIUS,
-        &SWQOS_ENDPOINTS_LUNARLANDER,
-        &SWQOS_ENDPOINTS_LUNARLANDER_QUIC,
         &SWQOS_ENDPOINTS_GLAIVE,
         &SWQOS_ENDPOINTS_GLAIVE_QUIC,
-        &SWQOS_ENDPOINTS_SOLAMI,
     ];
 
     #[test]

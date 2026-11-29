@@ -9,12 +9,9 @@ pub mod glaive_quic;
 pub mod helius;
 pub mod jito;
 pub mod lightspeed;
-pub mod lunarlander;
-pub mod nextblock;
 pub mod node1;
 pub mod node1_quic;
 pub mod serialization;
-pub mod solami;
 pub mod solana_rpc;
 pub mod soyas;
 pub mod speedlanding;
@@ -37,22 +34,19 @@ use crate::{
         SWQOS_ENDPOINTS_ASTRALANE_QUIC, SWQOS_ENDPOINTS_ASTRALANE_QUIC_MEV,
         SWQOS_ENDPOINTS_BLOCKRAZOR, SWQOS_ENDPOINTS_BLOCKRAZOR_GRPC, SWQOS_ENDPOINTS_BLOX,
         SWQOS_ENDPOINTS_FLASHBLOCK, SWQOS_ENDPOINTS_GLAIVE, SWQOS_ENDPOINTS_GLAIVE_QUIC,
-        SWQOS_ENDPOINTS_HELIUS, SWQOS_ENDPOINTS_JITO, SWQOS_ENDPOINTS_LUNARLANDER,
-        SWQOS_ENDPOINTS_LUNARLANDER_QUIC, SWQOS_ENDPOINTS_NEXTBLOCK, SWQOS_ENDPOINTS_NODE1,
-        SWQOS_ENDPOINTS_NODE1_QUIC, SWQOS_ENDPOINTS_SOLAMI, SWQOS_ENDPOINTS_SOYAS,
-        SWQOS_ENDPOINTS_SPEEDLANDING, SWQOS_ENDPOINTS_STELLIUM, SWQOS_ENDPOINTS_TEMPORAL,
-        SWQOS_ENDPOINTS_ZERO_SLOT, SWQOS_MIN_TIP_ASTRALANE, SWQOS_MIN_TIP_BLOCKRAZOR,
-        SWQOS_MIN_TIP_BLOXROUTE, SWQOS_MIN_TIP_DEFAULT, SWQOS_MIN_TIP_FLASHBLOCK,
-        SWQOS_MIN_TIP_GLAIVE, SWQOS_MIN_TIP_HELIUS, SWQOS_MIN_TIP_JITO, SWQOS_MIN_TIP_LIGHTSPEED,
-        SWQOS_MIN_TIP_LUNARLANDER, SWQOS_MIN_TIP_NEXTBLOCK, SWQOS_MIN_TIP_NODE1,
-        SWQOS_MIN_TIP_SOLAMI, SWQOS_MIN_TIP_SOYAS, SWQOS_MIN_TIP_SPEEDLANDING,
-        SWQOS_MIN_TIP_STELLIUM, SWQOS_MIN_TIP_TEMPORAL, SWQOS_MIN_TIP_ZERO_SLOT,
+        SWQOS_ENDPOINTS_HELIUS, SWQOS_ENDPOINTS_JITO, SWQOS_ENDPOINTS_NODE1,
+        SWQOS_ENDPOINTS_NODE1_QUIC, SWQOS_ENDPOINTS_SOYAS, SWQOS_ENDPOINTS_SPEEDLANDING,
+        SWQOS_ENDPOINTS_STELLIUM, SWQOS_ENDPOINTS_TEMPORAL, SWQOS_ENDPOINTS_ZERO_SLOT,
+        SWQOS_MIN_TIP_ASTRALANE, SWQOS_MIN_TIP_BLOCKRAZOR, SWQOS_MIN_TIP_BLOXROUTE,
+        SWQOS_MIN_TIP_DEFAULT, SWQOS_MIN_TIP_FLASHBLOCK, SWQOS_MIN_TIP_GLAIVE,
+        SWQOS_MIN_TIP_HELIUS, SWQOS_MIN_TIP_JITO, SWQOS_MIN_TIP_LIGHTSPEED, SWQOS_MIN_TIP_NODE1,
+        SWQOS_MIN_TIP_SOYAS, SWQOS_MIN_TIP_SPEEDLANDING, SWQOS_MIN_TIP_STELLIUM,
+        SWQOS_MIN_TIP_TEMPORAL, SWQOS_MIN_TIP_ZERO_SLOT,
     },
     swqos::{
         astralane::AstralaneClient, blockrazor::BlockRazorClient, bloxroute::BloxrouteClient,
         flashblock::FlashBlockClient, glaive::GlaiveClient, helius::HeliusClient, jito::JitoClient,
-        lightspeed::LightspeedClient, lunarlander::LunarLanderClient, nextblock::NextBlockClient,
-        node1::Node1Client, node1_quic::Node1QuicClient, solami::SolamiClient,
+        lightspeed::LightspeedClient, node1::Node1Client, node1_quic::Node1QuicClient,
         solana_rpc::SolRpcClient, soyas::SoyasClient, speedlanding::SpeedlandingClient,
         stellium::StelliumClient, temporal::TemporalClient, zeroslot::ZeroSlotClient,
     },
@@ -64,13 +58,11 @@ use crate::{
 /// SWQOS provider blacklist configuration
 /// Providers added here will be disabled even if configured by user
 /// To enable a provider, remove it from this list
-pub const SWQOS_BLACKLIST: &[SwqosType] = &[
-    SwqosType::NextBlock, // NextBlock is disabled by default
-];
+pub const SWQOS_BLACKLIST: &[SwqosType] = &[];
 
 /// SWQOS 提交通道：HTTP、gRPC 或 QUIC（低延迟）。
 /// BlockRazor 支持 gRPC 和 HTTP。
-/// Node1、Glaive 与 Lunar Lander 支持 QUIC。
+/// Node1 与 Glaive 支持 QUIC。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SwqosTransport {
     #[default]
@@ -115,7 +107,6 @@ impl std::fmt::Display for TradeType {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SwqosType {
     Jito,
-    NextBlock,
     ZeroSlot,
     Temporal,
     Bloxroute,
@@ -128,8 +119,6 @@ pub enum SwqosType {
     Soyas,
     Speedlanding,
     Helius,
-    Solami,
-    LunarLander,
     Glaive,
     Default,
 }
@@ -140,7 +129,6 @@ impl SwqosType {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Jito => "Jito",
-            Self::NextBlock => "NextBlock",
             Self::ZeroSlot => "ZeroSlot",
             Self::Temporal => "Temporal",
             Self::Bloxroute => "Bloxroute",
@@ -153,8 +141,6 @@ impl SwqosType {
             Self::Soyas => "Soyas",
             Self::Speedlanding => "Speedlanding",
             Self::Helius => "Helius",
-            Self::Solami => "Solami",
-            Self::LunarLander => "LunarLander",
             Self::Glaive => "Glaive",
             Self::Default => "Default",
         }
@@ -163,7 +149,6 @@ impl SwqosType {
     pub fn values() -> Vec<Self> {
         vec![
             Self::Jito,
-            Self::NextBlock,
             Self::ZeroSlot,
             Self::Temporal,
             Self::Bloxroute,
@@ -176,8 +161,6 @@ impl SwqosType {
             Self::Soyas,
             Self::Speedlanding,
             Self::Helius,
-            Self::Solami,
-            Self::LunarLander,
             Self::Glaive,
             Self::Default,
         ]
@@ -212,7 +195,6 @@ pub trait SwqosClientTrait {
     fn min_tip_sol(&self) -> f64 {
         match self.get_swqos_type() {
             SwqosType::Jito => SWQOS_MIN_TIP_JITO,
-            SwqosType::NextBlock => SWQOS_MIN_TIP_NEXTBLOCK,
             SwqosType::ZeroSlot => SWQOS_MIN_TIP_ZERO_SLOT,
             SwqosType::Temporal => SWQOS_MIN_TIP_TEMPORAL,
             SwqosType::Bloxroute => SWQOS_MIN_TIP_BLOXROUTE,
@@ -225,8 +207,6 @@ pub trait SwqosClientTrait {
             SwqosType::Soyas => SWQOS_MIN_TIP_SOYAS,
             SwqosType::Speedlanding => SWQOS_MIN_TIP_SPEEDLANDING,
             SwqosType::Helius => SWQOS_MIN_TIP_HELIUS,
-            SwqosType::Solami => SWQOS_MIN_TIP_SOLAMI,
-            SwqosType::LunarLander => SWQOS_MIN_TIP_LUNARLANDER,
             SwqosType::Glaive => SWQOS_MIN_TIP_GLAIVE,
             SwqosType::Default => SWQOS_MIN_TIP_DEFAULT,
         }
@@ -298,8 +278,6 @@ pub enum SwqosConfig {
     Default(String),
     /// Jito(uuid, region, custom_url, min_tip_sol)
     Jito(String, SwqosRegion, Option<String>, Option<f64>),
-    /// NextBlock(api_token, region, custom_url, min_tip_sol)
-    NextBlock(String, SwqosRegion, Option<String>, Option<f64>),
     /// Bloxroute(api_token, region, custom_url, min_tip_sol)
     Bloxroute(String, SwqosRegion, Option<String>, Option<f64>),
     /// Temporal(api_token, region, custom_url, min_tip_sol). Without a custom URL, uses QUIC/H3 then HTTP Batch fallback.
@@ -330,12 +308,6 @@ pub enum SwqosConfig {
     /// Helius Sender: dual routing to validators and Jito. API key optional (custom TPS only).
     /// (api_key, region, custom_url, swqos_only, min_tip_sol). swqos_only: None => false (min tip 0.0002 SOL); Some(true) => SWQOS-only (min tip 0.000005 SOL, much lower).
     Helius(String, SwqosRegion, Option<String>, Option<bool>, Option<f64>),
-    /// Solami(api_key, region, custom_url, min_tip_sol)
-    Solami(String, SwqosRegion, Option<String>, Option<f64>),
-    /// Lunar Lander (HelloMoon): binary tx via QUIC (port 16888) or HTTP POST /send-bin.
-    /// (api_key, region, custom_url, transport, min_tip_sol). transport=None => QUIC; Some(Http) => HTTP.
-    /// Minimum tip: 0.001 SOL. Apply for API key: https://docs.hellomoon.io/reference/lunar-lander
-    LunarLander(String, SwqosRegion, Option<String>, Option<SwqosTransport>, Option<f64>),
     /// Glaive(api_key_uuid, region, custom_url, transport, min_tip_sol).
     /// transport=None => QUIC (official lowest-latency path, UDP/4000); Some(Http) => binary HTTP.
     /// Minimum tip: 0.0001 SOL. API and protocol docs: <https://glaive.trade/docs>
@@ -349,9 +321,6 @@ impl PartialEq for SwqosConfig {
         match (self, other) {
             (Self::Default(a), Self::Default(b)) => a == b,
             (Self::Jito(a0, a1, a2, am), Self::Jito(b0, b1, b2, bm)) => {
-                (a0, a1, a2, am.map(f64::to_bits)) == (b0, b1, b2, bm.map(f64::to_bits))
-            }
-            (Self::NextBlock(a0, a1, a2, am), Self::NextBlock(b0, b1, b2, bm)) => {
                 (a0, a1, a2, am.map(f64::to_bits)) == (b0, b1, b2, bm.map(f64::to_bits))
             }
             (Self::Bloxroute(a0, a1, a2, am), Self::Bloxroute(b0, b1, b2, bm)) => {
@@ -390,12 +359,6 @@ impl PartialEq for SwqosConfig {
             (Self::Helius(a0, a1, a2, a3, am), Self::Helius(b0, b1, b2, b3, bm)) => {
                 (a0, a1, a2, a3, am.map(f64::to_bits)) == (b0, b1, b2, b3, bm.map(f64::to_bits))
             }
-            (Self::Solami(a0, a1, a2, am), Self::Solami(b0, b1, b2, bm)) => {
-                (a0, a1, a2, am.map(f64::to_bits)) == (b0, b1, b2, bm.map(f64::to_bits))
-            }
-            (Self::LunarLander(a0, a1, a2, a3, am), Self::LunarLander(b0, b1, b2, b3, bm)) => {
-                (a0, a1, a2, a3, am.map(f64::to_bits)) == (b0, b1, b2, b3, bm.map(f64::to_bits))
-            }
             (Self::Glaive(a0, a1, a2, a3, am), Self::Glaive(b0, b1, b2, b3, bm)) => {
                 (a0, a1, a2, a3, am.map(f64::to_bits)) == (b0, b1, b2, b3, bm.map(f64::to_bits))
             }
@@ -410,9 +373,6 @@ impl std::hash::Hash for SwqosConfig {
         match self {
             Self::Default(url) => url.hash(state),
             Self::Jito(a0, a1, a2, minimum) => (a0, a1, a2, minimum.map(f64::to_bits)).hash(state),
-            Self::NextBlock(a0, a1, a2, minimum) => {
-                (a0, a1, a2, minimum.map(f64::to_bits)).hash(state)
-            }
             Self::Bloxroute(a0, a1, a2, minimum) => {
                 (a0, a1, a2, minimum.map(f64::to_bits)).hash(state)
             }
@@ -447,12 +407,6 @@ impl std::hash::Hash for SwqosConfig {
             Self::Helius(a0, a1, a2, a3, minimum) => {
                 (a0, a1, a2, a3, minimum.map(f64::to_bits)).hash(state)
             }
-            Self::Solami(a0, a1, a2, minimum) => {
-                (a0, a1, a2, minimum.map(f64::to_bits)).hash(state)
-            }
-            Self::LunarLander(a0, a1, a2, a3, minimum) => {
-                (a0, a1, a2, a3, minimum.map(f64::to_bits)).hash(state)
-            }
             Self::Glaive(a0, a1, a2, a3, minimum) => {
                 (a0, a1, a2, a3, minimum.map(f64::to_bits)).hash(state)
             }
@@ -466,7 +420,6 @@ impl SwqosConfig {
         match self {
             Self::Default(_) => None,
             Self::Jito(_, _, _, minimum) => *minimum,
-            Self::NextBlock(_, _, _, minimum) => *minimum,
             Self::Bloxroute(_, _, _, minimum) => *minimum,
             Self::Temporal(_, _, _, minimum) => *minimum,
             Self::ZeroSlot(_, _, _, minimum) => *minimum,
@@ -479,8 +432,6 @@ impl SwqosConfig {
             Self::Soyas(_, _, _, minimum) => *minimum,
             Self::Speedlanding(_, _, _, minimum) => *minimum,
             Self::Helius(_, _, _, _, minimum) => *minimum,
-            Self::Solami(_, _, _, minimum) => *minimum,
-            Self::LunarLander(_, _, _, _, minimum) => *minimum,
             Self::Glaive(_, _, _, _, minimum) => *minimum,
         }
     }
@@ -507,7 +458,6 @@ impl SwqosConfig {
         match self {
             SwqosConfig::Default(_) => SwqosType::Default,
             SwqosConfig::Jito(_, _, _, _) => SwqosType::Jito,
-            SwqosConfig::NextBlock(_, _, _, _) => SwqosType::NextBlock,
             SwqosConfig::Bloxroute(_, _, _, _) => SwqosType::Bloxroute,
             SwqosConfig::Temporal(_, _, _, _) => SwqosType::Temporal,
             SwqosConfig::ZeroSlot(_, _, _, _) => SwqosType::ZeroSlot,
@@ -520,8 +470,6 @@ impl SwqosConfig {
             SwqosConfig::Soyas(_, _, _, _) => SwqosType::Soyas,
             SwqosConfig::Speedlanding(_, _, _, _) => SwqosType::Speedlanding,
             SwqosConfig::Helius(_, _, _, _, _) => SwqosType::Helius,
-            SwqosConfig::Solami(_, _, _, _) => SwqosType::Solami,
-            SwqosConfig::LunarLander(_, _, _, _, _) => SwqosType::LunarLander,
             SwqosConfig::Glaive(_, _, _, _, _) => SwqosType::Glaive,
         }
     }
@@ -538,7 +486,6 @@ impl SwqosConfig {
 
         match swqos_type {
             SwqosType::Jito => SWQOS_ENDPOINTS_JITO[region as usize].to_string(),
-            SwqosType::NextBlock => SWQOS_ENDPOINTS_NEXTBLOCK[region as usize].to_string(),
             SwqosType::ZeroSlot => SWQOS_ENDPOINTS_ZERO_SLOT[region as usize].to_string(),
             SwqosType::Temporal => SWQOS_ENDPOINTS_TEMPORAL[region as usize].to_string(),
             SwqosType::Bloxroute => SWQOS_ENDPOINTS_BLOX[region as usize].to_string(),
@@ -551,8 +498,6 @@ impl SwqosConfig {
             SwqosType::Soyas => SWQOS_ENDPOINTS_SOYAS[region as usize].to_string(),
             SwqosType::Speedlanding => SWQOS_ENDPOINTS_SPEEDLANDING[region as usize].to_string(),
             SwqosType::Helius => SWQOS_ENDPOINTS_HELIUS[region as usize].to_string(),
-            SwqosType::Solami => SWQOS_ENDPOINTS_SOLAMI[region as usize].to_string(),
-            SwqosType::LunarLander => SWQOS_ENDPOINTS_LUNARLANDER[region as usize].to_string(),
             SwqosType::Glaive => SWQOS_ENDPOINTS_GLAIVE[region as usize].to_string(),
             SwqosType::Default => "".to_string(),
         }
@@ -585,14 +530,6 @@ impl SwqosConfig {
                     SWQOS_ENDPOINTS_NODE1_QUIC[region as usize].to_string()
                 } else {
                     SWQOS_ENDPOINTS_NODE1[region as usize].to_string()
-                }
-            }
-            SwqosType::LunarLander => {
-                let use_quic = transport.unwrap_or(SwqosTransport::Quic) == SwqosTransport::Quic;
-                if use_quic {
-                    SWQOS_ENDPOINTS_LUNARLANDER_QUIC[region as usize].to_string()
-                } else {
-                    SWQOS_ENDPOINTS_LUNARLANDER[region as usize].to_string()
                 }
             }
             SwqosType::Glaive => {
@@ -635,12 +572,6 @@ impl SwqosConfig {
                 let endpoint = SwqosConfig::get_endpoint(SwqosType::Jito, region, url);
                 let jito_client = JitoClient::new(rpc_url.clone(), endpoint, auth_token);
                 Ok(Arc::new(jito_client))
-            }
-            SwqosConfig::NextBlock(auth_token, region, url, _) => {
-                let endpoint = SwqosConfig::get_endpoint(SwqosType::NextBlock, region, url);
-                let nextblock_client =
-                    NextBlockClient::new(rpc_url.clone(), endpoint.to_string(), auth_token);
-                Ok(Arc::new(nextblock_client))
             }
             SwqosConfig::ZeroSlot(auth_token, region, url, _) => {
                 let endpoint = SwqosConfig::get_endpoint(SwqosType::ZeroSlot, region, url);
@@ -873,33 +804,6 @@ impl SwqosConfig {
                     HeliusClient::new(rpc_url.clone(), endpoint, api_key_opt, swqos_only);
                 Ok(Arc::new(helius_client))
             }
-            SwqosConfig::Solami(auth_token, region, url, _) => {
-                let endpoint = SwqosConfig::get_endpoint(SwqosType::Solami, region, url);
-                let solami_client =
-                    SolamiClient::new(rpc_url.clone(), endpoint.to_string(), auth_token).await?;
-                Ok(Arc::new(solami_client))
-            }
-            SwqosConfig::LunarLander(api_key, region, url, transport, _) => {
-                let use_quic = transport.unwrap_or(SwqosTransport::Quic) == SwqosTransport::Quic;
-                if use_quic {
-                    let quic_endpoint = url.unwrap_or_else(|| {
-                        SWQOS_ENDPOINTS_LUNARLANDER_QUIC[region as usize].to_string()
-                    });
-                    let lunarlander_client = LunarLanderClient::new_quic(
-                        rpc_url.clone(),
-                        &quic_endpoint,
-                        api_key,
-                        mev_protection,
-                    )
-                    .await?;
-                    Ok(Arc::new(lunarlander_client))
-                } else {
-                    let endpoint = SwqosConfig::get_endpoint(SwqosType::LunarLander, region, url);
-                    let lunarlander_client =
-                        LunarLanderClient::new(rpc_url.clone(), endpoint, api_key);
-                    Ok(Arc::new(lunarlander_client))
-                }
-            }
             SwqosConfig::Glaive(api_key, region, url, transport, _) => {
                 match transport.unwrap_or(SwqosTransport::Quic) {
                     SwqosTransport::Quic => {
@@ -1040,32 +944,6 @@ mod tests {
         assert_eq!(client.configured_min_tip_lamports(), Some(100_000_000));
         assert_eq!(client.min_tip_sol(), plain.min_tip_sol());
         assert!(client.get_tip_account().unwrap().parse::<solana_sdk::pubkey::Pubkey>().is_ok());
-    }
-
-    #[test]
-    fn lunarlander_defaults_to_quic_endpoint() {
-        let endpoint = SwqosConfig::get_endpoint_with_transport(
-            SwqosType::LunarLander,
-            SwqosRegion::Frankfurt,
-            None,
-            None,
-            false,
-        );
-
-        assert_eq!(endpoint, SWQOS_ENDPOINTS_LUNARLANDER_QUIC[SwqosRegion::Frankfurt as usize]);
-    }
-
-    #[test]
-    fn lunarlander_http_transport_uses_binary_http_endpoint() {
-        let endpoint = SwqosConfig::get_endpoint_with_transport(
-            SwqosType::LunarLander,
-            SwqosRegion::Frankfurt,
-            None,
-            Some(SwqosTransport::Http),
-            false,
-        );
-
-        assert_eq!(endpoint, SWQOS_ENDPOINTS_LUNARLANDER[SwqosRegion::Frankfurt as usize]);
     }
 
     #[test]

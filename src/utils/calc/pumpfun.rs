@@ -25,6 +25,19 @@ pub fn get_buy_token_amount_from_sol_amount(
     creator: Pubkey,
     amount: u64,
 ) -> u64 {
+    get_buy_token_amount_from_sol_amount_with_block0_fee(virtual_token_reserves, virtual_sol_reserves, real_token_reserves, creator, amount, 0)
+}
+
+/// Quote including the applicable block0 protocol fee, in basis points.
+#[inline]
+pub fn get_buy_token_amount_from_sol_amount_with_block0_fee(
+    virtual_token_reserves: u128,
+    virtual_sol_reserves: u128,
+    real_token_reserves: u128,
+    creator: Pubkey,
+    amount: u64,
+    block0_fee_bps: u64,
+) -> u64 {
     if amount == 0 {
         return 0;
     }
@@ -34,7 +47,8 @@ pub fn get_buy_token_amount_from_sol_amount(
     }
 
     let total_fee_basis_points =
-        FEE_BASIS_POINTS + if creator != Pubkey::default() { CREATOR_FEE } else { 0 };
+        FEE_BASIS_POINTS as u128 + block0_fee_bps as u128
+        + if creator != Pubkey::default() { CREATOR_FEE as u128 } else { 0 };
 
     // Convert to u128 to prevent overflow
     let amount_128 = amount as u128;
@@ -83,6 +97,18 @@ pub fn get_sell_sol_amount_from_token_amount(
     creator: Pubkey,
     amount: u64,
 ) -> u64 {
+    get_sell_sol_amount_from_token_amount_with_block0_fee(virtual_token_reserves, virtual_sol_reserves, creator, amount, 0)
+}
+
+/// Quote including the applicable block0 protocol fee, in basis points.
+#[inline]
+pub fn get_sell_sol_amount_from_token_amount_with_block0_fee(
+    virtual_token_reserves: u128,
+    virtual_sol_reserves: u128,
+    creator: Pubkey,
+    amount: u64,
+    block0_fee_bps: u64,
+) -> u64 {
     if amount == 0 {
         return 0;
     }
@@ -103,7 +129,8 @@ pub fn get_sell_sol_amount_from_token_amount(
     let sol_cost = numerator.checked_div(denominator).unwrap_or(0);
 
     let total_fee_basis_points =
-        FEE_BASIS_POINTS + if creator != Pubkey::default() { CREATOR_FEE } else { 0 };
+        FEE_BASIS_POINTS as u128 + block0_fee_bps as u128
+        + if creator != Pubkey::default() { CREATOR_FEE as u128 } else { 0 };
     let total_fee_basis_points_128 = total_fee_basis_points as u128;
 
     // Calculate transaction fee

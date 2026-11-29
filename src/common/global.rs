@@ -124,3 +124,87 @@ impl GlobalAccount {
         }
     }
 }
+
+
+/// Caller-owned block0 quote context. Refresh Global through an account subscription
+/// or a cold RPC read, and update current_slot before quoting; never fetch on the hot path.
+#[derive(Debug, Clone, Copy)]
+pub struct PumpBlock0Fee {
+    pub block0_tax_bps: u64,
+    pub current_slot: u64,
+}
+
+impl PumpBlock0Fee {
+    /// Decode the full Pump Global account, including its discriminator.
+    /// Legacy 1096-byte accounts have no tax; truncated new tails are rejected.
+    pub fn from_global_account_data(data: &[u8], current_slot: u64) -> Option<Self> {
+        use crate::instruction::utils::pumpfun::GLOBAL_ACCOUNT_DISCRIMINATOR;
+        if data.get(..8)? != GLOBAL_ACCOUNT_DISCRIMINATOR || data.len() < 1096 {
+            return None;
+        }
+        let block0_tax_bps = if data.len() == 1096 {
+            0
+        } else {
+            u64::from_le_bytes(data.get(1096..1104)?.try_into().ok()?)
+        };
+        Some(Self { block0_tax_bps, current_slot })
+    }
+
+    #[inline]
+    pub fn effective_bps(&self, curve: &crate::common::bonding_curve::BondingCurveAccount, user: &Pubkey) -> u64 {
+        if curve.created_at_slot != 0
+            && self.current_slot <= curve.created_at_slot
+            && *user != curve.tax_exempt_creator
+        {
+            self.block0_tax_bps
+        } else {
+            0
+        }
+    }
+}
+
+#[cfg(test)]
+mod block0_tests {
+    use super::*;
+    use crate::common::bonding_curve::BondingCurveAccount;
+
+    #[test]
+    fn block0_decodes_global_and_rejects_truncated_or_wrong_accounts() {
+        let mut data = vec![0; 1104];
+        data[..8].copy_from_slice(&crate::instruction::utils::pumpfun::GLOBAL_ACCOUNT_DISCRIMINATOR);
+        data[1096..1104].copy_from_slice(&250u64.to_le_bytes());
+        assert_eq!(PumpBlock0Fee::from_global_account_data(&data, 100).unwrap().block0_tax_bps, 250);
+        assert_eq!(PumpBlock0Fee::from_global_account_data(&data[..1096], 100).unwrap().block0_tax_bps, 0);
+        for len in 1097..1104 {
+            assert!(PumpBlock0Fee::from_global_account_data(&data[..len], 100).is_none());
+        }
+        data[0] ^= 1;
+        assert!(PumpBlock0Fee::from_global_account_data(&data, 100).is_none());
+    }
+
+    #[test]
+    fn block0_curve_offsets_and_immutable_creator_exemption() {
+        let exempt = Pubkey::new_unique();
+        let other = Pubkey::new_unique();
+        let mut body = vec![0; 198];
+        body[41..73].copy_from_slice(other.as_ref()); // holder rewards PDA / changed creator
+        body[158..166].copy_from_slice(&100u64.to_le_bytes());
+        body[166..198].copy_from_slice(exempt.as_ref());
+        let curve = BondingCurveAccount::decode_body(&body).unwrap();
+        assert_eq!(curve.created_at_slot, 100);
+        assert_eq!(curve.tax_exempt_creator, exempt);
+        for slot in [99, 100, 101] {
+            let fee = PumpBlock0Fee { block0_tax_bps: 250, current_slot: slot };
+            assert_eq!(fee.effective_bps(&curve, &exempt), 0);
+            assert_eq!(fee.effective_bps(&curve, &other), if slot <= 100 { 250 } else { 0 });
+        }
+        let legacy = BondingCurveAccount::decode_body(&body[..158]).unwrap();
+        assert_eq!(legacy.created_at_slot, 0);
+        assert_eq!(legacy.tax_exempt_creator, Pubkey::default());
+        assert_eq!(PumpBlock0Fee { block0_tax_bps: 250, current_slot: 0 }.effective_bps(&legacy, &other), 0);
+        for len in 159..198 {
+            assert!(BondingCurveAccount::decode_body(&body[..len]).is_none());
+        }
+        assert_eq!(PumpBlock0Fee { block0_tax_bps: 0, current_slot: 100 }.effective_bps(&curve, &other), 0);
+    }
+}
