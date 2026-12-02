@@ -1,17 +1,15 @@
-# sol-trade-sdk v11.0.1
+# sol-trade-sdk v12.0.0
 
-Released November 3, 2026.
+Released December 2, 2026.
 
 ## Changes
 
-Complete the Go v11 module migration in the protobuf source declaration and keep the trade SDK family aligned at 11.0.1. The earlier 11.0.0 releases remain available.
-
-Coordinate the trade SDK family with sol-parser-sdk 0.11.0 and solana-streamer-sdk 6.0.0. Rust parser adapters and examples use the published dependencies. Refresh all SDK navigation and installation versions. Existing V1/V2/V3 instruction selection and Auto / Official / Sequential routing behavior remain unchanged. Node.js and Python have no new trading behavior in this coordinated release.
+Rotate the eight common Pump/PumpSwap protocol fee recipients while retaining Mayhem and buyback recipients. Support Pump bonding-curve block0 fee context, creation-slot and creator-exemption checks in quote limits. Remove Lunar Lander, Solami and NextBlock integrations and documentation. Update parser-adapter and workspace examples to sol-parser-sdk 0.12.0 and solana-streamer-sdk 7.0.0.
 
 ## Migration
 
-Rust consumers using parser-adapter must upgrade their direct sol-parser-sdk dependency to 0.11.0; types from 0.10 and 0.11 are distinct. The public dependency change is released as a major family version. Go imports and go.mod must change from github.com/0xfnzero/sol-trade-sdk-golang/v10 to github.com/0xfnzero/sol-trade-sdk-golang/v11; run go get github.com/0xfnzero/sol-trade-sdk-golang/v11@v11.0.1 and go mod tidy. Node.js and Python package names are unchanged.
+Remove retired SWQoS provider variants from application configuration. Initialize new Pump curve/parameter fields or use constructors. Applications preparing cached quotes should supply current Global/slot fee context with with_block0_fee; None retains zero-block0 quote behavior. Parser-adapter consumers must use sol-parser-sdk 0.12.0. PumpSwap is not subject to the Pump bonding-curve block0 fee. This is a Rust-only major release; other language package versions and Go module paths are unchanged.
 
 ## Validation
 
-Native trading regressions and official multi-hop examples were validated. Go validation includes an external consumer of the new module path. No live trade was broadcast.
+Rust library and integration tests with parser-adapter passed (524 tests; 20 opt-in tests ignored), including block0 quotes, protocol instruction builders and local-bank regressions. Live provider subscriptions were not exercised and no transaction was broadcast.
