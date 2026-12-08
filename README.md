@@ -39,11 +39,11 @@
     <a href="https://discord.gg/vuazbGkqQE">Discord</a>
 </p>
 
-Current Rust version: **12.0.0**. Read the [migration notes](RELEASE_NOTES.md) before upgrading; earlier changes are in the [changelog](CHANGELOG.md).
+Current Rust version: **12.0.1**. Read the [migration notes](RELEASE_NOTES.md) before upgrading; earlier changes are in the [changelog](CHANGELOG.md).
 
 Protocol fee rotation (November 21, 2026 announcement): this source revision uses the 8 new normal fee recipients shared by Pump.fun and Pump AMM. When building trades, known old recipients from events, caches, or normal-mode overrides are replaced locally; Mayhem and buyback recipients are unchanged. Old recipients expire November 25. No additional RPC calls are made.
 
-Pump.fun block0 fee: cached Global tax and creation-slot exemption are supported for automatic V1/V2/V3 quotes. The currently announced rate is zero; refresh live state before quoting. See [configuration and multi-hop limitations](docs/TRADING_PARAMETERS.md#pumpfun-block0-fee).
+Pump.fun block0 fee: mainnet Global was verified at **100 bps (1%) on December 6, 2026**, following the update in slot **477516894**. Always read the live rate; do not hardcode this snapshot. For creation-slot trades, event-built `PumpFunParams` need `with_block0_fee` **and** the curve’s `created_at_slot` / `tax_exempt_creator`; constructors do not populate this context automatically. Missing context can overestimate output and fail tight slippage limits. See [configuration and multi-hop limitations](docs/TRADING_PARAMETERS.md#pumpfun-block0-fee).
 
 ## Contents
 
@@ -68,10 +68,10 @@ Repositories are versioned independently; follow each SDK’s installation guide
 | Node.js | [sol-parser-sdk-nodejs](https://github.com/0xfnzero/sol-parser-sdk-nodejs) | DEX transaction and account event parsing | `v0.11.0` |
 | Python | [sol-parser-sdk-python](https://github.com/0xfnzero/sol-parser-sdk-python) | DEX transaction and account event parsing | `v0.11.0` |
 | Go | [sol-parser-sdk-golang](https://github.com/0xfnzero/sol-parser-sdk-golang) | DEX transaction and account event parsing | `v0.11.0` |
-| Rust | [sol-trade-sdk](https://github.com/0xfnzero/sol-trade-sdk) | Transaction building, signing and multi-channel submission | `v12.0.0` |
-| Node.js | [sol-trade-sdk-nodejs](https://github.com/0xfnzero/sol-trade-sdk-nodejs) | Transaction building, signing and multi-channel submission | `v11.0.1` |
-| Python | [sol-trade-sdk-python](https://github.com/0xfnzero/sol-trade-sdk-python) | Transaction building, signing and multi-channel submission | `v11.0.1` |
-| Go | [sol-trade-sdk-golang](https://github.com/0xfnzero/sol-trade-sdk-golang) | Transaction building, signing and multi-channel submission | `v11.0.1` |
+| Rust | [sol-trade-sdk](https://github.com/0xfnzero/sol-trade-sdk) | Transaction building, signing and multi-channel submission | `v12.0.1` |
+| Node.js | [sol-trade-sdk-nodejs](https://github.com/0xfnzero/sol-trade-sdk-nodejs) | Transaction building, signing and multi-channel submission | `v12.0.1` |
+| Python | [sol-trade-sdk-python](https://github.com/0xfnzero/sol-trade-sdk-python) | Transaction building, signing and multi-channel submission | `v12.0.1` |
+| Go | [sol-trade-sdk-golang](https://github.com/0xfnzero/sol-trade-sdk-golang) | Transaction building, signing and multi-channel submission | `v12.0.1` |
 | Rust | [sol-shred-sdk](https://github.com/0xfnzero/sol-shred-sdk) | Raw shred decoding and ShredStream instruction events | `v7.0.0` |
 | Rust | [solana-streamer](https://github.com/0xfnzero/solana-streamer) | gRPC / ShredStream subscriptions and event streaming | `v7.0.0` |
 | Rust | [sol-trade-router-sdk](https://github.com/0xfnzero/sol-trade-router-sdk) | On-chain multi-hop router and client SDK | `v0.5.0` |
@@ -84,13 +84,13 @@ Add the dependency to `Cargo.toml`:
 
 ```toml
 [dependencies]
-sol-trade-sdk = "12.0.0"
+sol-trade-sdk = "12.0.1"
 ```
 
 Enable the optional `parser-adapter` feature to connect parsed events to cached quote preparation:
 
 ```toml
-sol-trade-sdk = { version = "12.0.0", features = ["parser-adapter"] }
+sol-trade-sdk = { version = "12.0.1", features = ["parser-adapter"] }
 ```
 
 To run the repository examples:

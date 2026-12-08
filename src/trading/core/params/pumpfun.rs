@@ -36,7 +36,9 @@ pub struct PumpFunV3Params {
 #[derive(Clone)]
 pub struct PumpFunParams {
     /// Caller-maintained Global rate and intended execution slot. Refresh for each quote.
-    /// None retains the legacy zero-block0-fee quote behavior.
+    /// None retains the legacy zero-block0-fee quote behavior; it does not prove exemption.
+    /// Event and immediate-sell constructors leave this unset. Also populate the curve's
+    /// created_at_slot and immutable tax_exempt_creator before quoting a creation-slot trade.
     pub block0_fee: Option<crate::common::global::PumpBlock0Fee>,
     pub bonding_curve: Arc<BondingCurveAccount>,
     pub associated_bonding_curve: Pubkey,
@@ -69,6 +71,9 @@ pub struct PumpFunParams {
 
 impl PumpFunParams {
     /// Supply cached Global data and the intended execution slot; no RPC during construction.
+    /// This does not populate bonding_curve.created_at_slot or tax_exempt_creator.
+    /// Enrich event-derived curves from validated account/creation data first; a zero
+    /// creation slot retains legacy no-tax behavior even when this context is present.
     pub fn with_block0_fee(mut self, fee: crate::common::global::PumpBlock0Fee) -> Self {
         self.block0_fee = Some(fee);
         self

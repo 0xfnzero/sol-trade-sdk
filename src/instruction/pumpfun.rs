@@ -1158,6 +1158,7 @@ mod tests {
             for buy in [true, false] {
                 let mut params = swap_params_for_buy(pump_mint(), crate::constants::TOKEN_PROGRAM_2022);
                 params.create_output_mint_ata = false;
+                params.slippage_basis_points = Some(50); // Tight limit: below the observed 100 bps tax.
                 if !buy {
                     std::mem::swap(&mut params.input_mint, &mut params.output_mint);
                     params.trade_type = crate::swqos::TradeType::Sell;
@@ -1167,14 +1168,14 @@ mod tests {
                 state.created_at_slot = 100;
                 state.tax_exempt_creator = Pubkey::new_unique();
                 let mut limits = Vec::new();
-                for rate in [0, 1000] {
+                for rate in [0, 100, 1000] {
                     curve.block0_fee = Some(PumpBlock0Fee { block0_tax_bps: rate, current_slot: 100 });
                     params.protocol_params = DexParamEnum::PumpFun(curve.clone());
                     let ixs = build_versioned(&params, &curve, version, buy).unwrap();
                     let ix = ixs.iter().find(|ix| ix.program_id == accounts::PUMPFUN).unwrap();
                     limits.push(u64::from_le_bytes(ix.data[16..24].try_into().unwrap()));
                 }
-                assert!(limits[1] < limits[0], "tax must lower output minimum for {version:?}, buy={buy}");
+                assert!(limits[2] < limits[1] && limits[1] < limits[0], "tax must lower output minimum for {version:?}, buy={buy}");
                 Arc::make_mut(&mut curve.bonding_curve).tax_exempt_creator = params.payer.pubkey();
                 params.protocol_params = DexParamEnum::PumpFun(curve.clone());
                 let ixs = build_versioned(&params, &curve, version, buy).unwrap();

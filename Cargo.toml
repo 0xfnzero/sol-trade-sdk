@@ -1,6 +1,6 @@
 [package]
 name = "sol-trade-sdk"
-version = "12.0.0"
+version = "12.0.1"
 edition = "2021"
 authors = [
     "William <byteblock6@gmail.com>",

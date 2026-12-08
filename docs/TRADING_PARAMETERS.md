@@ -350,9 +350,14 @@ for current-account curve/pool buys and sells, including unsigned RPC simulation
 ## Pump.fun block0 fee
 
 The [official block0 upgrade](https://github.com/pump-fun/pump-public-docs/blob/main/docs/BLOCK0_TAX.md)
-went live November 27, 2026. The announced rate is currently zero; do not hardcode that assumption.
+went live November 27, 2026. Mainnet Global was verified at **100 bps (1%) on December 6, 2026**
+(finalized read at slot 478042831). The successful
+[SetBlock0TaxBps transaction](https://solscan.io/tx/53fhiZiomaQzWsUpeQM7oqaD4tPF9Q5of3Ki9yW4kbfNsi4KRV4Re7b7YrRuSBteTKCYrAiSKKz5uqFvZhsXn6rH)
+landed in slot **477516894**, December 4, 2026 at 21:00:13 UTC. This is a dated
+observation, not a constant: use live Global state even if the announcement still says zero.
 
-- Read the full Pump Global account's `block0_tax_bps` at bytes `1096..1104`.
+- Read the full Pump Global account `4wTV1YmiEkRvAtNtsSGPtUrqRYQMe5SKy2uB4Jjaxnjf`'s
+  `block0_tax_bps` at bytes `1096..1104` (little-endian `u64`).
   Validate its address and owner before passing cached data to `PumpBlock0Fee::from_global_account_data`.
 - `BondingCurveAccount::decode_body` takes data **without** the 8-byte discriminator and
   retains `created_at_slot` and `tax_exempt_creator`. Legacy curves default to zero/default
@@ -361,7 +366,12 @@ went live November 27, 2026. The announced rate is currently zero; do not hardco
 - Attach `PumpBlock0Fee { block0_tax_bps, current_slot }` with
   `PumpFunParams::with_block0_fee`. Refresh both the rate and intended execution slot
   through your subscriptions. A missing context preserves legacy zero-block0 behavior;
-  it does **not** prove exemption.
+  it does **not** prove exemption. `from_trade`, `from_dev_trade`, their quote-mint
+  variants and `immediate_sell` leave this context unset. Attaching the rate alone is
+  insufficient if the event-derived curve still has `created_at_slot == 0`: enrich
+  `params.bonding_curve` from a validated curve snapshot first. The exempt address is
+  the immutable `tax_exempt_creator`, not the mutable `creator` and not necessarily
+  the wallet whose trade you are following. Eligibility is checked against your payer.
 - `from_mint_by_rpc` loads the rate together with the existing Global recipient read,
   retaining the response slot for cold bootstrap. This slot is a snapshot, not a guarantee
   of when your transaction will execute. Requote when state or slot changes.
@@ -377,10 +387,19 @@ went live November 27, 2026. The announced rate is currently zero; do not hardco
   This SDK does not infer that leg from incomplete snapshots. Use a direct curve trade
   or requote/retry in the next slot. Do not blindly resubmit in the creation slot.
 - On-chain `block0_fee` is already included in event `fee`; never add it a second time.
-  This Rust trade-SDK change does not update parser event schemas.
+  Execution-event fee fields describe the observed transaction, not your next trade's
+  applicable rate or exemption. Do not copy its `block0_fee` amount into `block0_tax_bps`.
 - Older curves can grow from 166 to 206 bytes on their next trade; leave SOL for the
   additional rent (official estimate about 0.00028 SOL).
 
 Rust struct literal users must add `block0_fee: None` to `PumpFunParams`, and provide the
-two new curve fields (or use `..Default::default()`). Existing constructors initialize
-the context; supply current state before trading if block0 tax applies.
+two curve fields (or use `..Default::default()`). Defaults retain compatibility; they do
+not provide a tax-aware quote. `from_mint_by_rpc` bootstraps the context; event and
+immediate-sell constructors require caller enrichment. Maintain Global, curve and slot
+state via subscriptions or cold RPC reads; no RPC is needed in the trading hot path.
+
+For exact-input buys, missing the applicable tax overestimates output before slippage
+is applied. A wider slippage setting can conceal the error; a tight limit can fail with
+`BuySlippageBelowMinTokensOut` (6042). Do not fix this by increasing slippage: attach
+fresh fee/curve context and requote. The failure threshold depends on the trade and
+rounding; it is not guaranteed to be exactly 100 bps.
