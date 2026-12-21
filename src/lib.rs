@@ -9,6 +9,8 @@ pub mod utils;
 
 pub use crate::common::nonce_cache::{fetch_nonce_info, DurableNonceInfo};
 pub use sol_nonce_client::NonceAccount;
+mod program_nonce;
+pub use program_nonce::{ProgramNoncePool, ProgramNonceLease};
 // Re-export transport selectors used by SWQoS configs (including Glaive).
 pub use crate::swqos::{AstralaneTransport, SwqosTransport};
 pub use client::{
