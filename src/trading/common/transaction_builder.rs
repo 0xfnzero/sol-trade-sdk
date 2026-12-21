@@ -11,10 +11,7 @@ use std::sync::Arc;
 use super::nonce_manager::{add_nonce_instruction, get_transaction_blockhash};
 use crate::{
     common::{nonce_cache::DurableNonceInfo, TradeTransactionVersion},
-    trading::{
-        core::transaction_pool::compile_message,
-        MiddlewareManager,
-    },
+    trading::{core::transaction_pool::compile_message, MiddlewareManager},
 };
 
 const V0_MAX_TRANSACTION_SIZE: usize = 1232;
@@ -165,6 +162,9 @@ fn build_transaction_inner(
     durable_nonce: Option<&DurableNonceInfo>,
 ) -> Result<VersionedTransaction, anyhow::Error> {
     let mut instructions = Vec::with_capacity(business_instructions.len() + 5);
+    if middleware_manager.is_some_and(|m| m.program_nonce.is_some()) && durable_nonce.is_some() {
+        anyhow::bail!("Program nonce requires a recent blockhash, not a durable nonce");
+    }
 
     if let Err(e) = add_nonce_instruction(&mut instructions, payer.as_ref(), durable_nonce) {
         return Err(e);
@@ -213,11 +213,20 @@ fn build_versioned_transaction(
     protocol_name: &str,
     is_buy: bool,
 ) -> Result<VersionedTransaction, anyhow::Error> {
-    let full_instructions = match middleware_manager {
+    let mut full_instructions = match middleware_manager {
         Some(middleware_manager) => middleware_manager
             .apply_middlewares_process_full_instructions(instructions, protocol_name, is_buy)?,
         None => instructions,
     };
+
+    if let Some((account, expected)) = middleware_manager.and_then(|m| m.program_nonce) {
+        anyhow::ensure!(
+            account.authority() == payer.pubkey(),
+            "Program nonce authority must be payer"
+        );
+        anyhow::ensure!(!full_instructions.is_empty(), "Missing guarded instructions");
+        full_instructions.insert(0, account.consume(expected));
+    }
 
     let v1_config = if transaction_version == TradeTransactionVersion::V1 {
         let effective_unit_limit =
@@ -286,6 +295,44 @@ mod tests {
         let accounts =
             (0..account_count).map(|_| AccountMeta::new(Pubkey::new_unique(), false)).collect();
         Instruction { program_id: Pubkey::new_unique(), accounts, data: vec![7; data_len] }
+    }
+
+    #[test]
+    fn relay_variants_share_the_same_program_nonce_before_tips() {
+        let payer = Arc::new(Keypair::new());
+        let program = Pubkey::new_unique();
+        let lane = crate::NonceAccount::new(program, payer.pubkey(), 1);
+        let manager = Arc::new(MiddlewareManager::new().with_program_nonce(lane, 42));
+        let business = [oversized_instruction(1, 8)];
+        let hash = Hash::new_unique();
+        let build = |tip| {
+            build_transaction(
+                &payer,
+                80_000,
+                100_000,
+                &business,
+                &[],
+                Some(hash),
+                Some(&manager),
+                "test",
+                true,
+                true,
+                &tip,
+                0.001,
+                None,
+            )
+            .unwrap()
+        };
+        let a = build(Pubkey::new_unique());
+        let b = build(Pubkey::new_unique());
+        assert_ne!(a.signatures, b.signatures);
+        for tx in [a, b] {
+            let keys = tx.message.static_account_keys();
+            let guard = &tx.message.instructions()[0];
+            assert_eq!(keys[guard.program_id_index as usize], program);
+            assert_eq!(keys[guard.accounts[1] as usize], lane.address());
+            assert_eq!(guard.data, lane.consume(42).data);
+        }
     }
 
     #[test]

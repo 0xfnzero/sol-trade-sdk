@@ -53,6 +53,7 @@ parser-adapter = ["dep:sol-parser-sdk"]
 perf-trace = []  # 性能追踪特性，生产环境应禁用以获得最佳性能
 
 [dependencies]
+sol-nonce-client = { git = "https://github.com/0xfnzero/sol-nonce-program", rev = "843c698596b7a2be82da61493fd72a45a110e884" }
 sol-parser-sdk = { workspace = true, optional = true }
 solana-sdk = { workspace = true }
 solana-client = "4.2.2"

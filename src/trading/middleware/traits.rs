@@ -46,12 +46,14 @@ pub trait InstructionMiddleware: Send + Sync {
 
 /// Middleware manager
 pub struct MiddlewareManager {
+    pub(crate) program_nonce: Option<(sol_nonce_client::NonceAccount, u64)>,
     middlewares: Vec<Box<dyn InstructionMiddleware>>,
 }
 
 impl Clone for MiddlewareManager {
     fn clone(&self) -> Self {
         Self {
+            program_nonce: self.program_nonce,
             middlewares: self.middlewares.iter().map(|middleware| middleware.clone_box()).collect(),
         }
     }
@@ -60,7 +62,17 @@ impl Clone for MiddlewareManager {
 impl MiddlewareManager {
     /// Create new middleware manager
     pub fn new() -> Self {
-        Self { middlewares: Vec::new() }
+        Self { middlewares: Vec::new(), program_nonce: None }
+    }
+
+    /// Bind one order to an initialized lane. All variants must reuse this expected value.
+    pub fn with_program_nonce(
+        mut self,
+        account: sol_nonce_client::NonceAccount,
+        expected: u64,
+    ) -> Self {
+        self.program_nonce = Some((account, expected));
+        self
     }
 
     /// Add middleware
