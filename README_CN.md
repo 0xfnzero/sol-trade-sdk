@@ -482,6 +482,25 @@ let swqos_configs: Vec<SwqosConfig> = vec![
 - **Plain**：`Some(AstralaneTransport::Plain)` — `/iris`。
 - **QUIC**：`Some(AstralaneTransport::Quic)` — 按区域的 `host:7000` / `:9000`（MEV）；同一 API key。
 
+#### FlashLand (QUIC / HTTPS)
+
+从 [FlashLand Send 控制台](https://dash.flashland.dev/docs/api-reference/send/overview) 获取发送密钥和专属小费地址，将下面的 route 加入 SWQoS 列表。默认使用带回执的 [QUIC](https://dash.flashland.dev/docs/api-reference/send/quic) 长连接，端口为 UDP 11000。切换 HTTPS 时传入 `config.https()`。美国区域使用纽约，其余区域使用法兰克福。
+
+```rust
+use sol_trade_sdk::swqos::{FlashLandConfig, SwqosConfig, SwqosRegion};
+
+let config = FlashLandConfig::new(
+    std::env::var("SEND_API_KEY")?,
+    std::env::var("FLASHLAND_TIP_ACCOUNT")?.parse()?,
+    SwqosRegion::Frankfurt,
+);
+let route = SwqosConfig::FlashLand(config);
+```
+
+通道小费至少设置为 0.0002 SOL。SDK 会添加转账指令，避免重复添加或将收款地址放入 ALT。本实现只支持交易内小费支付，签名后的交易最多 1,232 字节。收到回执仅表示服务商已接收，成交仍需链上确认。
+
+运行 `cargo run --example flashland` 可验证 QUIC 握手，不会发单。追加 `-- --https` 仅在本地检查 HTTPS 配置。
+
 #### Glaive（Binary HTTP / QUIC）
 
 Glaive 支持 binary HTTP 和持久 QUIC。Glaive 官方将 QUIC 定义为最低延迟路径，因此 SDK 默认使用 QUIC。API key 必须是 UUID v4；每笔交易至少需要 `0.0001 SOL` tip，SDK 会从 Glaive 官方公布的 6 个 tip 账户中选择一个。

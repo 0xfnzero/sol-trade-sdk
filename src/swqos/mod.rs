@@ -4,6 +4,8 @@ pub mod blockrazor;
 pub mod bloxroute;
 pub mod common;
 pub mod flashblock;
+pub mod flashland;
+pub use flashland::FlashLandConfig;
 pub mod glaive;
 pub mod glaive_quic;
 pub mod helius;
@@ -121,6 +123,7 @@ pub enum SwqosType {
     Helius,
     Glaive,
     Default,
+    FlashLand,
 }
 
 impl SwqosType {
@@ -140,6 +143,7 @@ impl SwqosType {
             Self::Lightspeed => "Lightspeed",
             Self::Soyas => "Soyas",
             Self::Speedlanding => "Speedlanding",
+            Self::FlashLand => "FlashLand",
             Self::Helius => "Helius",
             Self::Glaive => "Glaive",
             Self::Default => "Default",
@@ -160,6 +164,7 @@ impl SwqosType {
             Self::Lightspeed,
             Self::Soyas,
             Self::Speedlanding,
+            Self::FlashLand,
             Self::Helius,
             Self::Glaive,
             Self::Default,
@@ -206,6 +211,7 @@ pub trait SwqosClientTrait {
             SwqosType::Lightspeed => SWQOS_MIN_TIP_LIGHTSPEED,
             SwqosType::Soyas => SWQOS_MIN_TIP_SOYAS,
             SwqosType::Speedlanding => SWQOS_MIN_TIP_SPEEDLANDING,
+            SwqosType::FlashLand => flashland::MIN_TIP_SOL,
             SwqosType::Helius => SWQOS_MIN_TIP_HELIUS,
             SwqosType::Glaive => SWQOS_MIN_TIP_GLAIVE,
             SwqosType::Default => SWQOS_MIN_TIP_DEFAULT,
@@ -275,6 +281,7 @@ pub enum SwqosRegion {
 /// None adds no filtering; explicit limits apply before building or sending the route transaction.
 #[derive(Debug, Clone)]
 pub enum SwqosConfig {
+    FlashLand(FlashLandConfig),
     Default(String),
     /// Jito(uuid, region, custom_url, min_tip_sol)
     Jito(String, SwqosRegion, Option<String>, Option<f64>),
@@ -353,6 +360,7 @@ impl PartialEq for SwqosConfig {
             (Self::Soyas(a0, a1, a2, am), Self::Soyas(b0, b1, b2, bm)) => {
                 (a0, a1, a2, am.map(f64::to_bits)) == (b0, b1, b2, bm.map(f64::to_bits))
             }
+            (Self::FlashLand(a), Self::FlashLand(b)) => a == b,
             (Self::Speedlanding(a0, a1, a2, am), Self::Speedlanding(b0, b1, b2, bm)) => {
                 (a0, a1, a2, am.map(f64::to_bits)) == (b0, b1, b2, bm.map(f64::to_bits))
             }
@@ -404,6 +412,7 @@ impl std::hash::Hash for SwqosConfig {
             Self::Speedlanding(a0, a1, a2, minimum) => {
                 (a0, a1, a2, minimum.map(f64::to_bits)).hash(state)
             }
+            Self::FlashLand(config) => config.hash(state),
             Self::Helius(a0, a1, a2, a3, minimum) => {
                 (a0, a1, a2, a3, minimum.map(f64::to_bits)).hash(state)
             }
@@ -431,6 +440,7 @@ impl SwqosConfig {
             Self::Lightspeed(_, _, _, minimum) => *minimum,
             Self::Soyas(_, _, _, minimum) => *minimum,
             Self::Speedlanding(_, _, _, minimum) => *minimum,
+            Self::FlashLand(_) => Some(flashland::MIN_TIP_SOL),
             Self::Helius(_, _, _, _, minimum) => *minimum,
             Self::Glaive(_, _, _, _, minimum) => *minimum,
         }
@@ -469,6 +479,7 @@ impl SwqosConfig {
             SwqosConfig::Lightspeed(_, _, _, _) => SwqosType::Lightspeed,
             SwqosConfig::Soyas(_, _, _, _) => SwqosType::Soyas,
             SwqosConfig::Speedlanding(_, _, _, _) => SwqosType::Speedlanding,
+            SwqosConfig::FlashLand(_) => SwqosType::FlashLand,
             SwqosConfig::Helius(_, _, _, _, _) => SwqosType::Helius,
             SwqosConfig::Glaive(_, _, _, _, _) => SwqosType::Glaive,
         }
@@ -497,6 +508,7 @@ impl SwqosConfig {
             SwqosType::Lightspeed => "".to_string(), // Lightspeed requires custom URL with api_key
             SwqosType::Soyas => SWQOS_ENDPOINTS_SOYAS[region as usize].to_string(),
             SwqosType::Speedlanding => SWQOS_ENDPOINTS_SPEEDLANDING[region as usize].to_string(),
+            SwqosType::FlashLand => flashland::endpoint(region, SwqosTransport::Quic).into(),
             SwqosType::Helius => SWQOS_ENDPOINTS_HELIUS[region as usize].to_string(),
             SwqosType::Glaive => SWQOS_ENDPOINTS_GLAIVE[region as usize].to_string(),
             SwqosType::Default => "".to_string(),
@@ -540,6 +552,9 @@ impl SwqosConfig {
                     SWQOS_ENDPOINTS_GLAIVE[region as usize].to_string()
                 }
             }
+            SwqosType::FlashLand => {
+                flashland::endpoint(region, transport.unwrap_or(SwqosTransport::Quic)).into()
+            }
             _ => Self::get_endpoint(swqos_type, region, None),
         }
     }
@@ -568,6 +583,9 @@ impl SwqosConfig {
         mev_protection: bool,
     ) -> Result<Arc<SwqosClient>> {
         match swqos_config {
+            SwqosConfig::FlashLand(config) => {
+                Ok(Arc::new(flashland::FlashLandClient::new(rpc_url, config).await?))
+            }
             SwqosConfig::Jito(auth_token, region, url, _) => {
                 let endpoint = SwqosConfig::get_endpoint(SwqosType::Jito, region, url);
                 let jito_client = JitoClient::new(rpc_url.clone(), endpoint, auth_token);

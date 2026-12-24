@@ -93,6 +93,7 @@ tokio = { version = "1.42.0" , features = ["full", "rt-multi-thread"]}
 tonic = { version = "0.12", features = ["transport"] }
 rustls = { version = "0.23.23", default-features = false, features = ["ring", "logging", "std", "tls12"] }
 rustls-native-certs = "0.8.1"
+webpki-roots = "1"
 core_affinity = "0.8"
 chrono = "0.4.39"
 tracing = "0.1.41"

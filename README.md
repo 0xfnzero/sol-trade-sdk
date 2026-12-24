@@ -491,6 +491,25 @@ let swqos_configs: Vec<SwqosConfig> = vec![
 - **Plain**: `Some(AstralaneTransport::Plain)` — `/iris`.
 - **QUIC**: `Some(AstralaneTransport::Quic)` — regional `host:7000` / `:9000` (MEV); same API key.
 
+#### FlashLand (QUIC / HTTPS)
+
+Add this route to your SWQoS list using the key and personal tip address from the [FlashLand Send dashboard](https://dash.flashland.dev/docs/api-reference/send/overview). Use `config.https()` for HTTPS. The default [QUIC](https://dash.flashland.dev/docs/api-reference/send/quic) transport uses UDP 11000 with authenticated receipts. US regions use New York. Other regions use Frankfurt.
+
+```rust
+use sol_trade_sdk::swqos::{FlashLandConfig, SwqosConfig, SwqosRegion};
+
+let config = FlashLandConfig::new(
+    std::env::var("SEND_API_KEY")?,
+    std::env::var("FLASHLAND_TIP_ACCOUNT")?.parse()?,
+    SwqosRegion::Frankfurt,
+);
+let route = SwqosConfig::FlashLand(config);
+```
+
+Set the lane tip to at least 0.0002 SOL. The SDK adds the transfer. Keep the recipient out of lookup tables and do not add a second transfer. This integration requires tip payment and rejects signed transactions over 1,232 bytes. A receipt indicates relay acceptance only.
+
+Run `cargo run --example flashland` to test the QUIC handshake without sending funds. Append `-- --https` for local HTTPS configuration validation only.
+
 #### Glaive (Binary HTTP / QUIC)
 
 Glaive supports binary HTTP and persistent QUIC. The SDK defaults to QUIC because Glaive documents it as the lowest-latency submission path. API keys must be UUID v4 strings. Every transaction must tip at least `0.0001 SOL`; the SDK selects one of Glaive's six official tip accounts.
